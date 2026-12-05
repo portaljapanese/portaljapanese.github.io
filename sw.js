@@ -1,7 +1,7 @@
 // Service worker Portal Japanese.
 // Hanya menyimpan "bungkus" aplikasi (halaman, ikon). Isi LMS selalu diambil
 // langsung dari Apps Script, jadi nilai & progres murid tetap tercatat di sheet.
-const CACHE = 'portal-v1';
+const CACHE = 'portal-v2';
 const SHELL = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', e => {
