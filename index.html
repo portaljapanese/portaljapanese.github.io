@@ -8840,7 +8840,7 @@ function arTokoGuru() {
       '</div>' + arAturPoinHTML(nv) + arHargaHTML(r.harga) + '<div class="ar-card" id="arKU"></div>';
     h += '<div class="ar-card"><h3>👥 Profil murid</h3>' + arGrupBar('arQ1', kelas, false) + '<div class="ar-mg" id="arMg">' +
       r.murid.map(function (m) {
-        return '<button type="button" class="ar-mc" data-u="' + esc(m.username) + '" data-pm="' + esc(m.username) + '" data-kls="' + esc(m.kelas) + '"><svg viewBox="40 6 120 120">' + arChar(arNorm(m.av || null), AR_P0, 0) + '</svg><b>' + esc(m.nama) + '</b>' +
+        return '<button type="button" class="ar-mc" data-u="' + esc(m.username) + '" data-pm="' + esc(m.username) + '" data-kls="' + esc(m.kelas) + '"><svg viewBox="40 6 120 120" data-avr="' + arAvReg(m.av) + '">' + arChar(arNorm(m.av || null), AR_P0, 0) + '</svg><b>' + esc(m.nama) + '</b>' +
           '<small>🪙 ' + m.saldo + (m.bomb ? ' · 💣 ' + m.bomb : '') + (m.item ? ' · 🎽 ' + m.item : '') + '</small></button>';
       }).join('') + '</div><p class="ar-muted">Klik murid untuk melihat avatar lengkap, item, poin & kuponnya.</p></div>';
     h += '<div class="ar-card"><h3>Beri / kurangi poin</h3>' + arGrupBar('arQ2', kelas, true) +
@@ -11304,7 +11304,12 @@ function arFotoAmbil() {
     arFotoSegarkan();
   }).catch(function () { ks.forEach(function (k) { AR_FOTO[k] = ''; delete AR_FOTO_Q[k]; }); });
 }
+// Avatar di daftar yang digambar sekali (mis. Poin & hadiah murid) didaftarkan di sini,
+// supaya ikut digambar ulang begitu foto wajah selesai dimuat.
+var AR_AVR = {}, AR_AVR_N = 0;
+function arAvReg(av) { var id = 'a' + (++AR_AVR_N); AR_AVR[id] = av || null; return id; }
 function arFotoSegarkan() {
+  try { [].forEach.call(document.querySelectorAll('svg[data-avr]'), function (sv) { var id = sv.getAttribute('data-avr'); if (id in AR_AVR) sv.innerHTML = arChar(arNorm(AR_AVR[id]), AR_P0, 0); }); } catch (e) {}
   try { if (typeof KZ !== 'undefined' && KZ && KZ.code && typeof kzRender === 'function') kzRender(true); } catch (e) {}
   try { if (document.querySelector('.ar-ked') && AR.draft && typeof arKostumRender === 'function') arKostumRender(); } catch (e) {}
 }
@@ -13025,6 +13030,7 @@ function arLmTimUI(m, side, mid, qEl) {
 .sg-board svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .sg-w{position:absolute;padding:6px 10px;border-radius:10px;line-height:1.15;white-space:nowrap;cursor:pointer;animation:sgfl 6s ease-in-out infinite;transition:transform .15s,opacity .3s}
 .sg-w.k{font-family:"Klee One",serif;font-size:clamp(30px,8vw,40px)}
+.sg-w.k.kn{font-size:clamp(24px,6.4vw,32px)}
 .sg-w.r{font-family:"Klee One",serif;font-size:clamp(20px,5.5vw,25px);color:#127e94}
 .sg-w.a{font-size:clamp(15px,4.2vw,18px);font-weight:800;color:#c83f3e;max-width:70vw;white-space:normal;text-align:center}
 [data-theme=dark] .sg-w.r{color:#5cc6db}[data-theme=dark] .sg-w.a{color:#f08483}
@@ -13061,6 +13067,18 @@ var SG_GAMES = [
   { id: 'sambung', icon: '火山', nama: 'Sambung Kanji', ket: 'Sambungkan kanji ke arti atau bacaannya', body: sgBodySambung }
 ];
 
+// Potong kata jadi tulisan: setiap potongan berisi satu kanji beserta kana yang menempel.
+// お礼 → [お礼], 失礼する → [失, 礼する], 涙を流す → [涙を, 流す], 人々 → [人々]
+function sgChunks(w) {
+  if (w._c) return w._c;
+  var out = [], cur = '', ada = false;
+  Array.from(w[0]).forEach(function (c) {
+    if (/[\u4e00-\u9fff]/.test(c)) { if (ada) { out.push(cur); cur = ''; } cur += c; ada = true; }
+    else cur += c;
+  });
+  if (cur) out.push(cur);
+  return (w._c = out);
+}
 function sgStore(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
 function sgShuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.random() * (i + 1) | 0, t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
 
@@ -13069,7 +13087,7 @@ function sgSeq() {
   if (SG._seq) return SG._seq;
   var seen = {}, A = [], B = [];
   (SG.data || []).forEach(function (m) {
-    m.w.forEach(function (w) { if (seen[w[0]]) return; seen[w[0]] = 1; (Array.from(w[0]).length <= 2 ? A : B).push(w); });
+    m.w.forEach(function (w) { if (seen[w[0]]) return; seen[w[0]] = 1; (sgChunks(w).length <= 2 ? A : B).push(w); });
   });
   var cut = Math.min(A.length, 180), seq = A.slice(0, cut), a = cut, b = 0;
   while (a < A.length || b < B.length) {
@@ -13173,18 +13191,26 @@ function sgStart(o) {
   var B = document.getElementById('sgB');
   [].forEach.call(B.querySelectorAll('.sg-w,.sg-pop'), function (e) { e.remove(); });
   document.getElementById('sgEnd').hidden = true; ov.hidden = false; document.body.style.overflow = 'hidden';
-  SG.S = { o: o, score: 0, done: 0, placed: 0, combo: 0, wrong: 0, miss: [], tiles: [], path: [], timer: null, over: false, next: 0, spawnMs: o.spawnMs || 5200 };
+  SG.S = { o: o, score: 0, done: 0, placed: 0, combo: 0, wrong: 0, miss: [], tiles: [], q: [], path: [], timer: null, over: false, next: 0, spawnMs: o.spawnMs || 5200 };
   document.getElementById('sgJ').textContent = o.judul;
   requestAnimationFrame(function () {
-    for (var i = 0; i < o.board; i++) sgSpawn();
-    if (o.mode === 'tantangan') SG.S.timer = setInterval(function () { if (!sgSpawn()) sgEnd(false); }, SG.S.spawnMs);
+    // dari awal: tampilkan kata sebanyak yang muat di papan (kata utuh), sisanya menunggu di antrean
+    var max = o.mode === 'santai' ? o.quota : o.board;
+    while (SG.S.placed < max && sgAddWord(true)) {}
+    if (o.mode === 'tantangan') SG.S.timer = setInterval(sgTick, SG.S.spawnMs);
     sgHud();
   });
 }
+// tantangan: setiap detak satu tulisan baru muncul di tempat acak; papan penuh = selesai
+function sgTick() {
+  var S = SG.S; if (!S || S.over) return;
+  if (!S.q.length && !sgAddWord(false)) return;
+  if (!sgDrop(1)) sgEnd(false);
+}
 
-// kata berikutnya yang tidak bentrok dengan yang sedang di papan (arti/bacaan/kata sama)
+// kata berikutnya yang tidak bentrok dengan yang ada di papan / antrean (arti, bacaan, atau kata sama)
 function sgPickWord() {
-  var S = SG.S, W = S.o.words, on = S.tiles.map(function (t) { return t.w; });
+  var S = SG.S, W = S.o.words, on = S.tiles.map(function (t) { return t.w; }).concat(S.q.map(function (t) { return t.w; }));
   var clash = function (w) { return on.some(function (x) { return x[0] === w[0] || x[1] === w[1] || x[2].toLowerCase() === w[2].toLowerCase(); }); };
   for (var k = 0; k < W.length; k++) {
     var i = (S.next + k) % W.length;
@@ -13192,21 +13218,38 @@ function sgPickWord() {
   }
   return null;
 }
-function sgSpawn() {
-  var S = SG.S; if (!S || S.over) return true;
-  if (S.placed >= S.o.quota) return true;
-  var w = sgPickWord(); if (!w) return true;
+function sgMake(w, p) {
+  var e = document.createElement('div'); e.className = 'sg-w new ' + p[0] + (p[0] === 'k' && Array.from(p[1]).length > 1 ? ' kn' : ''); e.textContent = p[1];
+  e.lang = p[0] === 'a' ? 'id' : 'ja'; e.dataset.t = p[0]; e.style.animationDelay = (-Math.random() * 6) + 's'; e._w = w; return e;
+}
+// tambah satu kata. utuh=true: semua tulisannya langsung dipasang (kalau tidak muat, masuk antrean);
+// utuh=false: tulisannya masuk antrean dan nanti muncul acak satu per satu
+function sgAddWord(utuh) {
+  var S = SG.S; if (!S || S.over || S.placed >= S.o.quota) return false;
+  var w = sgPickWord(); if (!w) return false;
   var target = Math.random() < (S.o.baca || 0) ? ['r', w[1]] : ['a', w[2]];
-  var parts = Array.from(w[0]).map(function (c) { return ['k', c]; }).concat([target]);
-  var B = document.getElementById('sgB');
-  var els = parts.map(function (p) {
-    var e = document.createElement('div'); e.className = 'sg-w new ' + p[0]; e.textContent = p[1]; e.lang = p[0] === 'a' ? 'id' : 'ja';
-    e.dataset.t = p[0]; e.style.animationDelay = (-Math.random() * 6) + 's'; e._w = w; B.appendChild(e); return e;
-  });
-  for (var i = 0; i < els.length; i++) if (!sgPlace(els[i], B)) { els.forEach(function (x) { x.remove(); }); return false; }
+  var parts = sgChunks(w).map(function (c) { return ['k', c]; }).concat([target]);
   S.placed++;
-  els.forEach(function (e) { S.tiles.push({ w: w, el: e }); requestAnimationFrame(function () { e.classList.remove('new'); }); });
+  if (utuh) {
+    var B = document.getElementById('sgB'), els = parts.map(function (p) { var e = sgMake(w, p); B.appendChild(e); return e; });
+    for (var i = 0; i < els.length; i++) if (!sgPlace(els[i], B)) {
+      els.forEach(function (x) { x.remove(); });
+      parts.forEach(function (p) { S.q.push({ w: w, p: p }); });
+      return false;                                   // papan sudah penuh: berhenti menambah kata utuh
+    }
+    els.forEach(function (e) { S.tiles.push({ w: w, el: e }); requestAnimationFrame(function () { e.classList.remove('new'); }); });
+  } else parts.forEach(function (p) { S.q.push({ w: w, p: p }); });
   return true;
+}
+// munculkan sampai n tulisan acak dari antrean; false kalau tidak ada tempat
+function sgDrop(n) {
+  var S = SG.S, B = document.getElementById('sgB'), ok = true;
+  for (var k = 0; k < n && S.q.length; k++) {
+    var i = Math.random() * S.q.length | 0, t = S.q[i], e = sgMake(t.w, t.p); B.appendChild(e);
+    if (!sgPlace(e, B)) { e.remove(); ok = false; break; }
+    S.q.splice(i, 1); S.tiles.push({ w: t.w, el: e }); requestAnimationFrame(function () { e.classList.remove('new'); });
+  }
+  return ok;
 }
 function sgPlace(e, B) {
   var R = B.getBoundingClientRect(), w = e.offsetWidth, h = e.offsetHeight, m = 12;
@@ -13221,7 +13264,7 @@ function sgPlace(e, B) {
 /* ---------- menyambung: tarik garis, atau ketuk satu per satu ---------- */
 function sgIsT(e) { return e.dataset.t !== 'k'; }   // tujuan = arti (merah) atau bacaan (biru)
 function sgCocok(p, t) {   // apakah kanji di jalur (berurutan) membentuk kata milik tujuan t
-  var ch = Array.from(t._w[0]), j = 0;
+  var ch = sgChunks(t._w), j = 0;
   p.forEach(function (e) { if (e.dataset.t === 'k' && j < ch.length && e.textContent === ch[j]) j++; });
   return j === ch.length;
 }
@@ -13232,7 +13275,7 @@ function sgBind(B) {
   var full = function () {
     var p = SG.S.path; if (!p.length) return false;
     var last = p[p.length - 1];
-    if (sgIsT(p[0])) return p.length === Array.from(p[0]._w[0]).length + 1;   // mulai dari arti: selesai setelah kanjinya lengkap
+    if (sgIsT(p[0])) return p.length === sgChunks(p[0]._w).length + 1;        // mulai dari arti: selesai setelah kanjinya lengkap
     return p.length > 1 && sgIsT(last) && sgCocok(p, last);                    // kanji dulu: selesai begitu sampai di arti yang cocok
                                                                                // (arti lain yang cuma terlewati tidak menghentikan garis)
   };
@@ -13278,22 +13321,26 @@ function sgFinish() {
   var ks = p.filter(function (e) { return e.dataset.t === 'k'; }), ok = false, w = t && t._w;
   if (w) {
     // kanji kata ini dicari berurutan di jalur; tulisan lain yang hanya terlewati diabaikan (tetap di papan)
-    var ch = Array.from(w[0]), pick = [], j = 0;
+    var ch = sgChunks(w), pick = [], j = 0;
     ks.forEach(function (e) { if (j < ch.length && e.textContent === ch[j]) { pick.push(e); j++; } });
     ok = j === ch.length; if (ok) p = pick.concat([t]);
   }
   if (ok) {
-    S.combo++; var pts = 10 * Array.from(w[0]).length * Math.min(S.combo, 5); S.score += pts; S.done++;
+    S.combo++; var pts = 10 * sgChunks(w).length * Math.min(S.combo, 5); S.score += pts; S.done++;
     var c = SG._center(t), pp = document.createElement('div'); pp.className = 'sg-pop'; pp.textContent = '+' + pts; pp.style.left = c[0] + 'px'; pp.style.top = c[1] + 'px';
     document.getElementById('sgB').appendChild(pp); setTimeout(function () { pp.remove(); }, 900);
     p.forEach(function (e) { e.classList.add('ok'); }); S.tiles = S.tiles.filter(function (x) { return p.indexOf(x.el) < 0; });
     setTimeout(function () { p.forEach(function (e) { e.remove(); }); }, 300);
     sgToast(w[0] + ' ・ ' + w[1] + ' ・ ' + w[2]);
     if (S.done >= S.o.quota) setTimeout(function () { sgEnd(true); }, 450);
-    else if (S.o.mode === 'santai') setTimeout(function () { if (!S.over) sgSpawn(); }, 500);
+    else if (S.o.mode === 'santai') setTimeout(function () {
+      if (S.over) return;
+      while (S.q.length < 6 && sgAddWord(false)) {}   // kata berikutnya masuk antrean
+      sgDrop(3);                                      // muncul acak, tidak serombongan
+    }, 500);
     else {
-      if (S.o.custom && S.done % 10 === 0) { S.spawnMs = Math.max(2200, S.spawnMs - 600); clearInterval(S.timer); S.timer = setInterval(function () { if (!sgSpawn()) sgEnd(false); }, S.spawnMs); sgToast('Lebih cepat!'); }
-      if (!S.tiles.length) sgSpawn();
+      if (S.o.custom && S.done % 10 === 0) { S.spawnMs = Math.max(2200, S.spawnMs - 600); clearInterval(S.timer); S.timer = setInterval(sgTick, S.spawnMs); sgToast('Lebih cepat!'); }
+      if (S.tiles.length < 3) { if (!S.q.length) sgAddWord(false); sgDrop(2); }
     }
   } else {
     S.combo = 0; S.wrong++;
