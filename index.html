@@ -13042,77 +13042,89 @@ function arLmTimUI(m, side, mid, qEl) {
 .sg-end .sg-card{width:min(440px,100%);max-height:100%;overflow:auto}
 .sg-res{display:flex;gap:18px;margin:10px 0}.sg-res div{color:var(--muted);font-size:.85rem}.sg-res b{display:block;font-size:1.8rem;color:var(--text,inherit)}
 @media (prefers-reduced-motion:reduce){.sg-w{animation:none}}
+</style><style>
+.sg-hub{display:flex;flex-direction:column;gap:12px}
+.sg-gcard{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius,16px);overflow:hidden}
+.sg-ghead{display:flex;align-items:center;gap:14px;width:100%;padding:16px 18px;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer;min-height:64px}
+.sg-gicon{font-family:"Klee One",serif;font-size:1.3rem;white-space:nowrap;letter-spacing:-.05em;width:52px;height:52px;flex:none;display:grid;place-items:center;border-radius:14px;background:var(--accent-soft,#e6f4f6)}
+.sg-ghead b{display:block;font-size:1.05rem}.sg-ghead small{color:var(--muted)}
+.sg-ghead .chev{margin-left:auto;font-size:1.2rem;color:var(--muted);transition:transform .2s}
+.sg-gcard.open .chev{transform:rotate(90deg)}
+.sg-gbody{padding:0 18px 18px}
+.sg-gbody .sg-card{margin:0 0 12px;padding:14px;background:var(--bg)}
 </style>
 <script>
-var SG = { data: null, prog: null, game: 'gabung', S: null, busy: false };
-var SG_PER = 6;   // kata baru per level
+var SG = { data: null, prog: null, open: '', S: null };
+var SG_PER = 6;          // kata baru per level
+var SG_KEY = 'gabung';   // nama progres di sheet GameProgres
+var SG_GAMES = [
+  { id: 'sambung', icon: '火山', nama: 'Sambung Kanji', ket: 'Sambungkan kanji ke arti atau bacaannya', body: sgBodySambung }
+];
 
 function sgStore(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
 function sgShuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.random() * (i + 1) | 0, t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
 
-/* ---------- urutan kata untuk level Portal ---------- */
-function sgSeq(game) {
-  var key = '_seq_' + game; if (SG[key]) return SG[key];
-  var seen = {}, A = [], B = [], C = [];
+/* ---------- urutan kata level Portal: kanji tunggal & 2 kanji dulu, kata 3 kanji mulai level 31 ---------- */
+function sgSeq() {
+  if (SG._seq) return SG._seq;
+  var seen = {}, A = [], B = [];
   (SG.data || []).forEach(function (m) {
-    m.w.forEach(function (w) {
-      if (seen[w[0]]) return; seen[w[0]] = 1;
-      var n = Array.from(w[0]).length;
-      if (n === 1) C.push(w); else if (n === 2) A.push(w); else B.push(w);
-    });
+    m.w.forEach(function (w) { if (seen[w[0]]) return; seen[w[0]] = 1; (Array.from(w[0]).length <= 2 ? A : B).push(w); });
   });
-  var seq = [];
-  if (game === 'cocok') seq = C;
-  else {
-    var cut = Math.min(A.length, 180);           // level 1–30: hanya kata 2 kanji
-    seq = A.slice(0, cut); var a = cut, b = 0;
-    while (a < A.length || b < B.length) {        // sesudahnya: 2 kata 2-kanji + 1 kata 3-kanji
-      for (var i = 0; i < 2 && a < A.length; i++) seq.push(A[a++]);
-      if (b < B.length) seq.push(B[b++]);
-    }
+  var cut = Math.min(A.length, 180), seq = A.slice(0, cut), a = cut, b = 0;
+  while (a < A.length || b < B.length) {
+    for (var i = 0; i < 2 && a < A.length; i++) seq.push(A[a++]);
+    if (b < B.length) seq.push(B[b++]);
   }
-  return (SG[key] = seq);
+  return (SG._seq = seq);
 }
-function sgMaxLv(game) { return Math.max(1, Math.ceil(sgSeq(game).length / SG_PER)); }
-function sgCur(game) { var p = SG.prog && SG.prog[game]; return Math.min(Math.max(1, (p && p.level) || 1), sgMaxLv(game)); }
+function sgMaxLv() { return Math.max(1, Math.ceil(sgSeq().length / SG_PER)); }
+function sgCur() { var p = SG.prog && SG.prog[SG_KEY]; return Math.min(Math.max(1, (p && p.level) || 1), sgMaxLv()); }
 
-/* ---------- halaman tab Game ---------- */
+/* ---------- tab Game: daftar game, isinya terbuka saat diklik ---------- */
 function renderGame() {
   var panel = document.getElementById('panel'); if (!panel) return;
+  panel.innerHTML = '<div class="sg-hub">' + SG_GAMES.map(function (g) {
+    var open = SG.open === g.id;
+    return '<div class="sg-gcard' + (open ? ' open' : '') + '"><button class="sg-ghead" type="button" data-g="' + g.id + '" aria-expanded="' + open + '">' +
+      '<span class="sg-gicon" lang="ja">' + g.icon + '</span><span><b>' + esc(g.nama) + '</b><small>' + esc(g.ket) + '</small></span><span class="chev" aria-hidden="true">›</span></button>' +
+      (open ? '<div class="sg-gbody" id="sgBody"></div>' : '') + '</div>';
+  }).join('') + '</div>';
+  [].forEach.call(panel.querySelectorAll('.sg-ghead'), function (b) {
+    b.onclick = function () { SG.open = SG.open === b.dataset.g ? '' : b.dataset.g; renderGame(); };
+  });
+  var g = SG_GAMES.filter(function (x) { return x.id === SG.open; })[0];
+  if (g) g.body(document.getElementById('sgBody'));
+}
+
+function sgBodySambung(box) {
   if (!SG.data) {
-    panel.innerHTML = '<p class="loading">Menyiapkan game…</p>';
+    box.innerHTML = '<p class="loading">Menyiapkan game…</p>';
     call('gameData', state.token).then(function (d) {
-      SG.data = d.materi || []; SG.prog = d.prog || {};
-      if (currentTab === 'game') renderGame();
-    }).catch(function (e) { panel.innerHTML = '<p class="empty">' + esc(e.message) + '</p>'; });
+      SG.data = d.materi || []; SG.prog = d.prog || {}; SG._seq = null;
+      if (currentTab === 'game' && SG.open === 'sambung') renderGame();
+    }).catch(function (e) { box.innerHTML = '<p class="empty">' + esc(e.message) + '</p>'; });
     return;
   }
-  var g = SG.game, cur = sgCur(g), max = sgMaxLv(g), best = (SG.prog[g] && SG.prog[g].skor) || 0;
+  var cur = sgCur(), max = sgMaxLv(), best = (SG.prog[SG_KEY] && SG.prog[SG_KEY].skor) || 0;
   var groups = {}, order = [];
-  SG.data.forEach(function (m) {
-    var n = m.w.filter(function (w) { var l = Array.from(w[0]).length; return g === 'cocok' ? l === 1 : l >= 2; }).length;
-    if (!n) return;
-    var k = m.lv || 'Lainnya'; if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push({ m: m, n: n });
-  });
+  SG.data.forEach(function (m) { var k = m.lv || 'Lainnya'; if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(m); });
   var pilih = {}; (sgStore('sg_pilih') || '').split(',').forEach(function (id) { if (id) pilih[id] = 1; });
-  panel.innerHTML =
-    '<div class="sg-seg" id="sgSeg"><button data-g="gabung" aria-pressed="' + (g === 'gabung') + '">Gabung kanji</button><button data-g="cocok" aria-pressed="' + (g === 'cocok') + '">Cocokkan arti</button></div>' +
+  box.innerHTML =
+    '<p>Tarik garis dari kanji ke artinya: <span class="sg-demo">山</span> → gunung. Untuk kata gabungan, lewati kanji-kanjinya dulu sesuai urutan: <span class="sg-demo">火→山</span> → gunung berapi. Di level lebih tinggi, kadang yang dicari adalah bacaannya (biru).</p>' +
     '<div class="sg-card"><h3>Level Portal</h3>' +
-      '<p>' + (g === 'gabung' ? 'Tarik satu garis lewat kanji-kanji (urutannya penting), lalu ke artinya: <span class="sg-demo">火→山</span> → gunung berapi.' : 'Sambungkan kanji, bacaan, dan artinya yang berpasangan.') + '</p>' +
       '<div class="sg-big"><b>' + cur + '</b><span>dari ' + max + ' level</span></div>' +
-      '<div class="sg-row"><button class="btn" id="sgPlay">Main level ' + cur + '</button>' +
-      (cur > 1 ? '<input type="number" id="sgPick" min="1" max="' + cur + '" value="' + cur + '" aria-label="Pilih level"><button class="btn alt" id="sgPickGo">Ulang level ini</button>' : '') + '</div>' +
-      (best ? '<p>Skor terbaik: <b>' + best + '</b></p>' : '') +
-      '<p style="font-size:.8rem">Setiap 10 level ada level tantangan: tulisan baru terus muncul, jangan sampai papan penuh.</p></div>' +
+      '<div class="sg-row"><button class="btn" id="sgPlay" type="button">Main level ' + cur + '</button>' +
+      (cur > 1 ? '<input type="number" id="sgPick" min="1" max="' + cur + '" value="' + cur + '" aria-label="Pilih level"><button class="btn alt" id="sgPickGo" type="button">Ulang level ini</button>' : '') + '</div>' +
+      (best ? '<p>Skor terbaik: <b>' + best + '</b></p>' : '') + '</div>' +
     '<div class="sg-card"><h3>Level custom</h3><p>Pilih sendiri materi kanji yang mau dilatih.</p>' +
       '<div class="sg-list" id="sgList">' + order.map(function (k) {
-        return '<div class="sg-lv">' + esc(k) + '</div>' + groups[k].map(function (x) {
-          return '<label class="sg-mat"><input type="checkbox" value="' + esc(x.m.id) + '"' + (pilih[x.m.id] ? ' checked' : '') + '><span>' + esc(x.m.judul) + '</span><small>' + x.n + ' kata</small></label>';
+        return '<div class="sg-lv">' + esc(k) + '</div>' + groups[k].map(function (m) {
+          return '<label class="sg-mat"><input type="checkbox" value="' + esc(m.id) + '"' + (pilih[m.id] ? ' checked' : '') + '><span>' + esc(m.judul) + '</span><small>' + m.w.length + ' kata</small></label>';
         }).join('');
       }).join('') + '</div>' +
-      '<div class="sg-row"><button class="btn" id="sgCustom" data-m="santai">Main santai</button><button class="btn alt" id="sgCustomT">Main tantangan</button><button class="btn alt" id="sgNone" type="button">Kosongkan pilihan</button></div>' +
+      '<div class="sg-row"><button class="btn" id="sgCustom" type="button">Main santai</button><button class="btn alt" id="sgCustomT" type="button">Main tantangan</button><button class="btn alt" id="sgNone" type="button">Kosongkan pilihan</button></div>' +
       '<p class="sm" id="sgMsg" style="color:#c83f3e"></p></div>';
-  document.getElementById('sgSeg').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; SG.game = b.dataset.g; renderGame(); };
   document.getElementById('sgPlay').onclick = function () { sgStartPortal(cur); };
   var pg = document.getElementById('sgPickGo');
   if (pg) pg.onclick = function () { var v = Math.round(+document.getElementById('sgPick').value) || 1; sgStartPortal(Math.min(Math.max(1, v), cur)); };
@@ -13122,20 +13134,20 @@ function renderGame() {
   var custom = function (mode) {
     var ids = {}; [].forEach.call(list.querySelectorAll('input:checked'), function (i) { ids[i.value] = 1; });
     var seen = {}, pool = [];
-    SG.data.forEach(function (m) { if (!ids[m.id]) return; m.w.forEach(function (w) { var l = Array.from(w[0]).length; if (seen[w[0]] || (g === 'cocok' ? l !== 1 : l < 2)) return; seen[w[0]] = 1; pool.push(w); }); });
+    SG.data.forEach(function (m) { if (ids[m.id]) m.w.forEach(function (w) { if (!seen[w[0]]) { seen[w[0]] = 1; pool.push(w); } }); });
     if (pool.length < 4) { document.getElementById('sgMsg').textContent = 'Pilih materi dulu (minimal 4 kata).'; return; }
-    sgStart({ game: g, mode: mode, words: sgShuffle(pool), quota: mode === 'santai' ? Math.min(10, pool.length) : 1e9, board: 4, custom: true, judul: 'Custom' });
+    sgStart({ mode: mode, words: sgShuffle(pool), quota: mode === 'santai' ? Math.min(10, pool.length) : 1e9, board: 4, baca: 0.3, custom: true, judul: 'Custom' });
   };
   document.getElementById('sgCustom').onclick = function () { custom('santai'); };
   document.getElementById('sgCustomT').onclick = function () { custom('tantangan'); };
 }
 
 function sgStartPortal(n) {
-  var g = SG.game, seq = sgSeq(g), neu = seq.slice((n - 1) * SG_PER, n * SG_PER), old = sgShuffle(seq.slice(0, (n - 1) * SG_PER)).slice(0, 4);
+  var seq = sgSeq(), neu = seq.slice((n - 1) * SG_PER, n * SG_PER), old = sgShuffle(seq.slice(0, (n - 1) * SG_PER)).slice(0, 4);
   var words = neu.concat(old), boss = n % 10 === 0;
-  var types = n <= 20 ? ['ka'] : n <= 60 ? ['ka', 'kr'] : ['ka', 'kr', 'ra'];
-  sgStart({ game: g, mode: boss ? 'tantangan' : 'santai', words: words, quota: words.length, board: n <= 10 ? 3 : n <= 60 ? 4 : 5,
-            spawnMs: Math.max(2600, 7000 - Math.floor(n / 10) * 300), types: types, portal: n, judul: 'Level ' + n + (boss ? ' · tantangan' : '') });
+  sgStart({ mode: boss ? 'tantangan' : 'santai', words: words, quota: words.length, board: n <= 10 ? 3 : n <= 60 ? 4 : 5,
+            spawnMs: Math.max(2600, 7000 - Math.floor(n / 10) * 300), baca: n <= 20 ? 0 : n <= 60 ? 0.25 : 0.4,
+            portal: n, judul: 'Level ' + n + (boss ? ' · tantangan' : '') });
 }
 
 /* ---------- mesin permainan ---------- */
@@ -13169,14 +13181,14 @@ function sgStart(o) {
     sgHud();
   });
 }
-function sgNeed() { return SG.S.o.game === 'cocok' ? 2 : 0; }   // 0 = semua kanji kata + arti
 
+// kata berikutnya yang tidak bentrok dengan yang sedang di papan (arti/bacaan/kata sama)
 function sgPickWord() {
   var S = SG.S, W = S.o.words, on = S.tiles.map(function (t) { return t.w; });
-  var clash = function (w) { return on.some(function (x) { return x === w || x[0] === w[0] || x[2].toLowerCase() === w[2].toLowerCase() || (S.o.game === 'cocok' && x[1] === w[1]); }); };
+  var clash = function (w) { return on.some(function (x) { return x[0] === w[0] || x[1] === w[1] || x[2].toLowerCase() === w[2].toLowerCase(); }); };
   for (var k = 0; k < W.length; k++) {
-    var i = (S.next + k) % W.length, w = W[i];
-    if (!clash(w)) { S.next = i + 1; return w; }
+    var i = (S.next + k) % W.length;
+    if (!clash(W[i])) { S.next = i + 1; return W[i]; }
   }
   return null;
 }
@@ -13184,9 +13196,8 @@ function sgSpawn() {
   var S = SG.S; if (!S || S.over) return true;
   if (S.placed >= S.o.quota) return true;
   var w = sgPickWord(); if (!w) return true;
-  var parts;
-  if (S.o.game === 'gabung') parts = Array.from(w[0]).map(function (c) { return ['k', c]; }).concat([['a', w[2]]]);
-  else { var ty = (S.o.types || ['ka', 'kr'])[Math.random() * (S.o.types || ['ka', 'kr']).length | 0], F = { k: 0, r: 1, a: 2 }; parts = ty.split('').map(function (c) { return [c, w[F[c]]]; }); }
+  var target = Math.random() < (S.o.baca || 0) ? ['r', w[1]] : ['a', w[2]];
+  var parts = Array.from(w[0]).map(function (c) { return ['k', c]; }).concat([target]);
   var B = document.getElementById('sgB');
   var els = parts.map(function (p) {
     var e = document.createElement('div'); e.className = 'sg-w new ' + p[0]; e.textContent = p[1]; e.lang = p[0] === 'a' ? 'id' : 'ja';
@@ -13207,34 +13218,40 @@ function sgPlace(e, B) {
   return false;
 }
 
+/* ---------- menyambung: tarik garis, atau ketuk satu per satu ---------- */
+function sgIsT(e) { return e.dataset.t !== 'k'; }   // tujuan = arti (merah) atau bacaan (biru)
+function sgCocok(p, t) {   // apakah kanji di jalur (berurutan) membentuk kata milik tujuan t
+  var ch = Array.from(t._w[0]), j = 0;
+  p.forEach(function (e) { if (e.dataset.t === 'k' && j < ch.length && e.textContent === ch[j]) j++; });
+  return j === ch.length;
+}
 function sgBind(B) {
   var drag = false, ln = document.getElementById('sgLn');
   var center = function (el) { var b = B.getBoundingClientRect(), r = el.getBoundingClientRect(); return [r.left - b.left + r.width / 2, r.top - b.top + r.height / 2]; };
   var at = function (x, y) { var t = document.elementFromPoint(x, y), el = t && t.closest && t.closest('#sgB .sg-w'); return el && !el.classList.contains('ok') ? el : null; };
   var full = function () {
-    var p = SG.S.path; if (SG.S.o.game === 'cocok') return p.length === 2;
-    var a = p.filter(function (e) { return e.dataset.t === 'a'; })[0];
-    return !!a && p.length === Array.from(a._w[0]).length + 1;
+    var p = SG.S.path; if (!p.length) return false;
+    var last = p[p.length - 1];
+    if (sgIsT(p[0])) return p.length === Array.from(p[0]._w[0]).length + 1;   // mulai dari arti: selesai setelah kanjinya lengkap
+    return p.length > 1 && sgIsT(last) && sgCocok(p, last);                    // kanji dulu: selesai begitu sampai di arti yang cocok
+                                                                               // (arti lain yang cuma terlewati tidak menghentikan garis)
   };
-  var maxLen = function () { return SG.S.o.game === 'cocok' ? 2 : 4; };
   var draw = function (px, py) {
     var S = SG.S, pts = S.path.map(center); if (px !== undefined) pts.push([px, py]);
     ln.setAttribute('points', pts.map(function (p) { return p.join(','); }).join(' '));
     ln.setAttribute('opacity', S.path.length ? '.55' : '0');
     ln.style.color = S.path.length ? getComputedStyle(S.path[S.path.length - 1]).color : '';
-    [].forEach.call(B.querySelectorAll('.sg-w'), function (e) { var i = S.path.indexOf(e); e.classList.toggle('sel', i >= 0); if (i >= 0 && S.o.game === 'gabung') e.dataset.n = i + 1; else delete e.dataset.n; });
+    [].forEach.call(B.querySelectorAll('.sg-w'), function (e) { var i = S.path.indexOf(e); e.classList.toggle('sel', i >= 0); if (i >= 0) e.dataset.n = i + 1; else delete e.dataset.n; });
   };
-  var add = function (el) {
-    var p = SG.S.path, i = p.indexOf(el);
-    if (i >= 0) { if (i === p.length - 2) p.pop(); return; }
-    if (p.length < maxLen()) p.push(el);
+  var add = function (el) {   // tulisan yang sudah ada di jalur tidak dipilih ulang (garis boleh melintas lagi)
+    var p = SG.S.path; if (p.indexOf(el) < 0 && p.length < 8) p.push(el);
   };
   B.addEventListener('pointerdown', function (ev) {
     var S = SG.S; if (!S || S.over || ev.target.closest('.sg-end')) return;
     var el = at(ev.clientX, ev.clientY);
     if (!el) { S.path = []; draw(); return; }
     var last = S.path[S.path.length - 1];
-    if (last === el && S.path.length > 1) { S.path.pop(); draw(); return; }
+    if (last === el && S.path.length > 1) { S.path.pop(); draw(); return; }   // ketuk lagi = batal
     if (last !== el) { if (!S.path.length) S.path = [el]; else add(el); }
     drag = true; draw(); try { B.setPointerCapture(ev.pointerId); } catch (e) {}
     if (full()) { drag = false; sgFinish(); draw(); }
@@ -13243,37 +13260,45 @@ function sgBind(B) {
     if (!drag || !SG.S || SG.S.over) return;
     var b = B.getBoundingClientRect(), el = at(ev.clientX, ev.clientY);
     if (el) { var r = el.getBoundingClientRect(), dx = Math.abs(ev.clientX - (r.left + r.width / 2)), dy = Math.abs(ev.clientY - (r.top + r.height / 2));
-      if (dx < Math.max(14, r.width * 0.32) && dy < Math.max(14, r.height * 0.36)) add(el); }   // hanya bagian tengah, supaya garis yang lewat pinggir tidak ikut memilih
+      if (dx < Math.max(14, r.width * 0.32) && dy < Math.max(14, r.height * 0.36)) add(el); }   // hanya bagian tengah yang memilih
     if (full()) { drag = false; sgFinish(); draw(); return; }
     draw(ev.clientX - b.left, ev.clientY - b.top);
   });
-  B.addEventListener('pointerup', function () { if (!drag) return; drag = false; var S = SG.S;
-    if (S && S.o.game === 'gabung' && S.path.length >= 2 && S.path.some(function (e) { return e.dataset.t === 'a'; })) { sgFinish(); }
-    draw(); });
-  SG._draw = draw; SG._center = center;
+  B.addEventListener('pointerup', function () {
+    if (!drag) return; drag = false;
+    var S = SG.S; if (S && S.path.length >= 2 && S.path.some(sgIsT)) sgFinish();
+    draw();
+  });
+  SG._center = center;
 }
 
 function sgFinish() {
   var S = SG.S, p = S.path; S.path = [];
-  var ok = false, w = null;
-  if (S.o.game === 'gabung') {
-    var a = p.filter(function (e) { return e.dataset.t === 'a'; })[0], ks = p.filter(function (e) { return e.dataset.t === 'k'; });
-    if (a) { w = a._w; ok = ks.map(function (e) { return e.textContent; }).join('') === w[0]; }
-  } else { w = p[0]._w; ok = p[0]._w === p[1]._w && p[0].dataset.t !== p[1].dataset.t; }
+  var t = sgIsT(p[0]) ? p[0] : p.filter(sgIsT).pop();          // tujuan = tempat garis berhenti (atau tempat mulai)
+  var ks = p.filter(function (e) { return e.dataset.t === 'k'; }), ok = false, w = t && t._w;
+  if (w) {
+    // kanji kata ini dicari berurutan di jalur; tulisan lain yang hanya terlewati diabaikan (tetap di papan)
+    var ch = Array.from(w[0]), pick = [], j = 0;
+    ks.forEach(function (e) { if (j < ch.length && e.textContent === ch[j]) { pick.push(e); j++; } });
+    ok = j === ch.length; if (ok) p = pick.concat([t]);
+  }
   if (ok) {
-    S.combo++; var pts = (S.o.game === 'gabung' ? 20 : 10) * Math.min(S.combo, 5); S.score += pts; S.done++;
-    var c = SG._center(p[p.length - 1]), pp = document.createElement('div'); pp.className = 'sg-pop'; pp.textContent = '+' + pts; pp.style.left = c[0] + 'px'; pp.style.top = c[1] + 'px';
+    S.combo++; var pts = 10 * Array.from(w[0]).length * Math.min(S.combo, 5); S.score += pts; S.done++;
+    var c = SG._center(t), pp = document.createElement('div'); pp.className = 'sg-pop'; pp.textContent = '+' + pts; pp.style.left = c[0] + 'px'; pp.style.top = c[1] + 'px';
     document.getElementById('sgB').appendChild(pp); setTimeout(function () { pp.remove(); }, 900);
-    p.forEach(function (e) { e.classList.add('ok'); }); S.tiles = S.tiles.filter(function (t) { return p.indexOf(t.el) < 0; });
+    p.forEach(function (e) { e.classList.add('ok'); }); S.tiles = S.tiles.filter(function (x) { return p.indexOf(x.el) < 0; });
     setTimeout(function () { p.forEach(function (e) { e.remove(); }); }, 300);
     sgToast(w[0] + ' ・ ' + w[1] + ' ・ ' + w[2]);
     if (S.done >= S.o.quota) setTimeout(function () { sgEnd(true); }, 450);
-    else if (S.o.mode === 'santai') setTimeout(function () { if (!S.over && !sgSpawn()) {} if (!S.over && !S.tiles.length && S.placed >= S.o.quota) sgEnd(true); }, 500);
-    else { if (S.o.custom && S.done % 10 === 0) { S.spawnMs = Math.max(2200, S.spawnMs - 600); clearInterval(S.timer); S.timer = setInterval(function () { if (!sgSpawn()) sgEnd(false); }, S.spawnMs); sgToast('Lebih cepat!'); } if (!S.tiles.length) sgSpawn(); }
+    else if (S.o.mode === 'santai') setTimeout(function () { if (!S.over) sgSpawn(); }, 500);
+    else {
+      if (S.o.custom && S.done % 10 === 0) { S.spawnMs = Math.max(2200, S.spawnMs - 600); clearInterval(S.timer); S.timer = setInterval(function () { if (!sgSpawn()) sgEnd(false); }, S.spawnMs); sgToast('Lebih cepat!'); }
+      if (!S.tiles.length) sgSpawn();
+    }
   } else {
     S.combo = 0; S.wrong++;
     p.forEach(function (e) { e.classList.remove('no'); void e.offsetWidth; e.classList.add('no'); });
-    var mw = (p.filter(function (e) { return e.dataset.t === 'a'; })[0] || p[0])._w; if (S.miss.indexOf(mw) < 0) S.miss.push(mw);
+    if (w && S.miss.indexOf(w) < 0) S.miss.push(w);
   }
   sgHud();
 }
@@ -13288,20 +13313,19 @@ function sgHud() {
 }
 function sgEnd(win) {
   var S = SG.S; if (S.over) return; S.over = true; sgStop();
-  var o = S.o, g = o.game, n = o.portal;
+  var o = S.o, n = o.portal, max = sgMaxLv();
   document.getElementById('sgET').textContent = win ? (n ? 'Level ' + n + ' selesai!' : 'Selesai!') : 'Papan penuh!';
-  document.getElementById('sgES').textContent = win ? (n ? (n < sgMaxLv(g) ? 'Level ' + (n + 1) + ' terbuka.' : 'Semua level sudah selesai. Hebat!') : 'Mau main lagi?') : 'Tulisan tidak muat lagi di papan. Coba lagi?';
+  document.getElementById('sgES').textContent = win ? (n ? (n < max ? 'Level ' + (n + 1) + ' terbuka.' : 'Semua level sudah selesai. Hebat!') : 'Mau main lagi?') : 'Tulisan tidak muat lagi di papan. Coba lagi?';
   document.getElementById('sgESc').textContent = S.score; document.getElementById('sgEPr').textContent = S.done; document.getElementById('sgEWr').textContent = S.wrong;
   document.getElementById('sgEMiss').textContent = S.miss.length ? 'Perlu diulang: ' + S.miss.map(function (w) { return w[0] + ' (' + w[1] + ') ' + w[2]; }).join(' · ') : '';
-  var nb = document.getElementById('sgNext');
-  var nextLv = win && n && n < sgMaxLv(g);
+  var nb = document.getElementById('sgNext'), nextLv = win && n && n < max;
   nb.textContent = nextLv ? 'Level ' + (n + 1) : 'Main lagi';
   nb.onclick = function () { if (n) sgStartPortal(nextLv ? n + 1 : n); else sgStart(Object.assign({}, o, { words: sgShuffle(o.words.slice()) })); };
   document.getElementById('sgEnd').hidden = false;
   if (n && (win || S.score)) {
     var lvBaru = win ? n + 1 : n;
-    call('gameSimpan', state.token, { game: g, level: lvBaru, skor: S.score }).then(function (p) { if (p) SG.prog = p; }).catch(function () {});
-    if (win) { SG.prog[g] = SG.prog[g] || {}; SG.prog[g].level = Math.max(SG.prog[g].level || 1, lvBaru); }
+    if (win) { SG.prog[SG_KEY] = SG.prog[SG_KEY] || {}; SG.prog[SG_KEY].level = Math.max(SG.prog[SG_KEY].level || 1, lvBaru); }
+    call('gameSimpan', state.token, { game: SG_KEY, level: lvBaru, skor: S.score }).then(function (p) { if (p) SG.prog = p; }).catch(function () {});
   }
 }
 </script>
