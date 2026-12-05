@@ -4,12 +4,86 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Portal Japanese</title>
+<!-- PWA: supaya bisa di-install di Android & iPhone -->
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#1b92aa">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Portal">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
   html, body { margin: 0; height: 100%; background: #EEF8F9; }
   iframe { border: 0; width: 100%; height: 100%; display: block; }
+  /* Banner install */
+  #pj-install { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom));
+    display: none; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px;
+    background: #fff; box-shadow: 0 6px 24px rgba(0,0,0,.18); font: 14px/1.4 system-ui, sans-serif; color: #1d2b2a; z-index: 10; }
+  #pj-install img { width: 40px; height: 40px; border-radius: 10px; flex: none; }
+  #pj-install .t { flex: 1; }
+  #pj-install button { border: 0; border-radius: 10px; padding: 8px 14px; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+  #pj-go { background: #da4e4d; color: #fff; }
+  #pj-x { background: transparent; color: #789; padding: 8px 6px !important; font-size: 18px !important; }
 </style>
 </head>
 <body>
 <iframe src="https://script.google.com/macros/s/AKfycbyir9SBcOPpS42i_BygewqT8uKZAH81VLKyfFhxxmjTUm3COH_65v7JJY8snZpoAUAu/exec" allow="microphone; autoplay; fullscreen; clipboard-write" allowfullscreen title="Portal Japanese"></iframe>
+
+<div id="pj-install" role="dialog" aria-label="Install aplikasi">
+  <img src="/icon-192.png" alt="">
+  <div class="t" id="pj-text">Pasang Portal di HP supaya bisa dibuka seperti aplikasi.</div>
+  <button id="pj-go">Install</button>
+  <button id="pj-x" aria-label="Tutup">✕</button>
+</div>
+
+<script>
+(function () {
+  // Daftarkan service worker
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
+  }
+
+  var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  if (standalone) return; // sudah terpasang, banner tidak perlu
+
+  var dismissed = false;
+  try { dismissed = localStorage.getItem('pj-install-dismissed') === '1'; } catch (e) {}
+  if (dismissed) return;
+
+  var box = document.getElementById('pj-install');
+  var go = document.getElementById('pj-go');
+  var text = document.getElementById('pj-text');
+  document.getElementById('pj-x').onclick = function () {
+    box.style.display = 'none';
+    try { localStorage.setItem('pj-install-dismissed', '1'); } catch (e) {}
+  };
+
+  // Android / Chrome: tombol install asli
+  var deferred = null;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); deferred = e;
+    box.style.display = 'flex';
+  });
+  go.onclick = function () {
+    if (!deferred) return;
+    deferred.prompt();
+    deferred.userChoice.finally(function () { deferred = null; box.style.display = 'none'; });
+  };
+  window.addEventListener('appinstalled', function () { box.style.display = 'none'; });
+
+  // iPhone / iPad: tidak ada tombol install otomatis, tampilkan petunjuk
+  var ua = navigator.userAgent;
+  var isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (isIOS) {
+    var isSafari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|GSA/.test(ua);
+    text.innerHTML = isSafari
+      ? 'Pasang Portal: ketuk <b>Bagikan</b> (kotak dengan panah ↑) lalu <b>Tambahkan ke Layar Utama</b>.'
+      : 'Untuk memasang Portal, buka link ini di <b>Safari</b>, lalu Bagikan → <b>Tambahkan ke Layar Utama</b>.';
+    go.style.display = 'none';
+    box.style.display = 'flex';
+  }
+})();
+</script>
 </body>
 </html>
