@@ -1285,7 +1285,8 @@
       call('login', document.getElementById('u').value, document.getElementById('p').value)
         .then(function (res) {
           state.token = res.token; state.user = res.user; store('lms_token', res.token);
-          showDashboard();
+          if (res.dash) pakaiDashboard(res.dash);   // Code.gs baru: isi beranda ikut dikirim saat login (satu kali tunggu)
+          else showDashboard();                      // Code.gs lama: ambil beranda terpisah
         })
         .catch(function (e2) { err.textContent = e2.message; btn.disabled = false; btn.textContent = 'Masuk'; });
     });
@@ -1306,12 +1307,13 @@
   function showDashboard(tab) {
     if (tab) currentTab = tab;
     loading();
-    call('getDashboard', state.token).then(function (d) {
-      if (window.LMS_MURID && d.user) d.user.peran = 'murid'; // Sensei melihat tampilan murid
-      if (window.LMS_JADI && d.user) { d.user.username = window.LMS_JADI; d.user.nama = window.LMS_JADI_NM; } // Sensei merasuki bot
-      state.dash = d; state.user = d.user; applySettings(d.settings); setHeaderUser();
-      renderDashboard();
-    }).catch(function (e) { showError(e.message); });
+    call('getDashboard', state.token).then(pakaiDashboard).catch(function (e) { showError(e.message); });
+  }
+  function pakaiDashboard(d) {
+    if (window.LMS_MURID && d.user) d.user.peran = 'murid'; // Sensei melihat tampilan murid
+    if (window.LMS_JADI && d.user) { d.user.username = window.LMS_JADI; d.user.nama = window.LMS_JADI_NM; } // Sensei merasuki bot
+    state.dash = d; state.user = d.user; applySettings(d.settings); setHeaderUser();
+    renderDashboard();
   }
 
   function renderDashboard() {
