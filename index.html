@@ -1313,6 +1313,7 @@
     if (window.LMS_MURID && d.user) d.user.peran = 'murid'; // Sensei melihat tampilan murid
     if (window.LMS_JADI && d.user) { d.user.username = window.LMS_JADI; d.user.nama = window.LMS_JADI_NM; } // Sensei merasuki bot
     state.dash = d; state.user = d.user; applySettings(d.settings); setHeaderUser();
+    state.segarTugas = state.segarPoin = true;   // beranda dimuat penuh: tugas & poin diambil ulang dari server
     renderDashboard();
   }
 
@@ -5266,8 +5267,10 @@ function deckReopen(m) {
   function lessonWeek(L) { var m = L.judul.match(/第(\d+)週/); return m ? m[1] : ''; }
   function loadTugasSaya() {
     var box = document.getElementById('tugasBox'); if (!box) return;
-    call('getTugasSaya', state.token).then(function (ts) {
-      state.tugas = ts;
+    // sekadar pindah tab: pakai daftar tugas yang sudah ada (diambil ulang saat beranda dimuat penuh atau setelah 1 menit)
+    var muda = state.tugas && !state.segarTugas && Date.now() - (state.tugasT || 0) < 60000;
+    (muda ? Promise.resolve(state.tugas) : call('getTugasSaya', state.token)).then(function (ts) {
+      if (!muda) { state.tugas = ts; state.tugasT = Date.now(); state.segarTugas = false; }
       var aktif = ts.filter(function (t) { return t.status !== 'selesai'; }), selesai = ts.filter(function (t) { return t.status === 'selesai'; });
       if (!ts.length) { box.innerHTML = ''; return; }
       function card(t) {
@@ -8771,7 +8774,8 @@ function arProfil() {
     var lo = document.getElementById('logoutBtn'), wa = document.getElementById('arWhoAv');
     if (lo && !wa) { wa = document.createElement('button'); wa.type = 'button'; wa.id = 'arWhoAv'; wa.className = 'ar-wav'; wa.title = 'Petinjuku'; lo.parentNode.insertBefore(wa, lo); }
     if (wa) { wa.innerHTML = arAvSvg('40 6 120 120'); wa.onclick = goP; }
-    if (!guru) call('getPoinSaldo', state.token).then(function (s) { AR.saldo = s; var c = document.getElementById('arPC'); if (c) c.innerHTML = '🪙 <b>' + s + '</b> poin<span class="ar-cl"> · tukar hadiah</span>'; }).catch(function () {});
+    // saldo poin diambil ulang hanya saat beranda dimuat penuh / setelah 1 menit, bukan setiap pindah tab
+    if (!guru && (state.segarPoin || AR.saldo == null || Date.now() - (AR.saldoT || 0) > 60000)) { state.segarPoin = false; AR.saldoT = Date.now(); call('getPoinSaldo', state.token).then(function (s) { AR.saldo = s; var c = document.getElementById('arPC'); if (c) c.innerHTML = '🪙 <b>' + s + '</b> poin<span class="ar-cl"> · tukar hadiah</span>'; }).catch(function () {}); }
   }).catch(function () {});
 }
 function arPopAvatar(av, nama, extra, onK) {
