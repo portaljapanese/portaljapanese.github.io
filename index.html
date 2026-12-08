@@ -1174,6 +1174,21 @@
     load: ['sagyouchuu', 'kakunin']
   };
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  /* Stiker: disimpan di perangkat setelah pertama kali diambil (tidak perlu ke server lagi),
+     dan yang belum tersimpan baru diambil SETELAH beranda/form login tampil, supaya tidak berebut server dengan beranda. */
+  var stkBuka, stkGate = new Promise(function (r) { stkBuka = r; });
+  setTimeout(function () { stkBuka(); }, 6000);
+  function stkMuat(n) {
+    var key = 'stkc1_' + n, c = null;
+    try { c = localStorage.getItem(key); } catch (e) {}
+    if (c) return Promise.resolve(c);
+    return stkGate.then(function () { return loadMedia('stk_' + n + '.webp'); })
+      .then(function (u) {
+        // simpan hanya kalau penyimpanan perangkat masih lega (< ~2,5 juta karakter), supaya data login tidak terdesak
+        try { var tot = 0; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); tot += k.length + (localStorage.getItem(k) || '').length; } if (tot + u.length < 2500000) localStorage.setItem(key, u); } catch (e) {}
+        return u;
+      });
+  }
   function stk(name, cls) { return '<img class="stk ' + (cls || '') + '" data-stk="' + name + '" alt="" aria-hidden="true">'; }
   var stkPrefetched = false;
   var stkObs = new MutationObserver(function () {
@@ -1187,12 +1202,12 @@
     });
     document.querySelectorAll('img[data-stk]:not([data-ok])').forEach(function (img) {
       img.setAttribute('data-ok', '1');
-      loadMedia('stk_' + img.getAttribute('data-stk') + '.webp').then(function (u) { img.src = u; img.onload = function () { img.classList.add('in'); }; })
+      stkMuat(img.getAttribute('data-stk')).then(function (u) { img.src = u; img.onload = function () { img.classList.add('in'); }; })
         .catch(function () { img.remove(); });
     });
     if (!stkPrefetched && state.token) {
       stkPrefetched = true;
-      setTimeout(function () { STK.ok.concat(STK.no).forEach(function (n) { loadMedia('stk_' + n + '.webp').catch(function () {}); }); }, 1500);
+      setTimeout(function () { STK.ok.concat(STK.no).forEach(function (n) { stkMuat(n).catch(function () {}); }); }, 1500);
     }
   });
   stkObs.observe(document.body, { childList: true, subtree: true });
@@ -1256,6 +1271,7 @@
 
   /* ---------- login ---------- */
   function showLogin(note) {
+    setTimeout(stkBuka, 300);
     guardStop();
     state.user = null; setHeaderUser();
     var s = state.settings || {};
@@ -1315,6 +1331,7 @@
     state.dash = d; state.user = d.user; applySettings(d.settings); setHeaderUser();
     state.segarTugas = state.segarPoin = true;   // beranda dimuat penuh: tugas & poin diambil ulang dari server
     renderDashboard();
+    setTimeout(stkBuka, 300);   // stiker yang belum tersimpan baru diambil sekarang
   }
 
   function renderDashboard() {
