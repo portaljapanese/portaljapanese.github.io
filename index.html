@@ -1238,6 +1238,10 @@
     var logo = document.getElementById('logo');
     if (s.logo_url) { logo.src = s.logo_url; logo.classList.remove('hidden'); var bm = document.getElementById('brandmark'); if (bm) bm.style.display = 'none'; }
     state.settings = s;
+    // simpan judul/logo di perangkat supaya kunjungan berikutnya langsung tampil (tanpa menunggu server)
+    try { localStorage.setItem('lms_settings', JSON.stringify(s)); } catch (e) {}
+    var sub = document.querySelector('#loginForm .sub');
+    if (sub && s.subjudul) sub.textContent = s.subjudul;
   }
 
   function setHeaderUser() {
@@ -5562,7 +5566,11 @@ function deckReopen(m) {
   }
 
   /* ---------- mulai ---------- */
-  call('getSettings').then(applySettings).catch(function () {}).then(function () {
+  /* Form login / dashboard langsung tampil: judul & logo dipakai dari simpanan perangkat,
+     getSettings tetap diambil dari server di belakang layar (tidak ditunggu). */
+  try { var savedSet = JSON.parse(localStorage.getItem('lms_settings') || 'null'); if (savedSet) applySettings(savedSet); } catch (e) {}
+  call('getSettings').then(applySettings).catch(function () {});
+  (function () {
     var mulai = function (p) {
       p = p || {};
       if (p.uji) {
@@ -5582,7 +5590,7 @@ function deckReopen(m) {
       else showLogin();
     };
     var q = {}; try { new URLSearchParams(location.search).forEach(function (v, k) { q[k] = v; }); } catch (e) {} mulai(q);
-  });
+  })();
 </script>
 
 <!-- ===================== ARENA TINJU & AVATAR ===================== -->
