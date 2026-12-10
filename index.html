@@ -6619,14 +6619,16 @@ function arXlsx() {
 }
 function arParseQuizizz(wb) {
   var rowsOf = function (n) { return XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '' }); };
-  var name = wb.SheetNames.filter(function (n) { return /^quiz$/i.test(n); })[0] ||
+  var name = wb.SheetNames.filter(function (n) { return /^(create a )?quiz$/i.test(n); })[0] ||
     wb.SheetNames.filter(function (n) { return (rowsOf(n)[0] || []).some(function (c) { return /question text/i.test(c); }); })[0] || wb.SheetNames[0];
   var rows = rowsOf(name); var head = (rows.shift() || []).map(function (h) { return String(h).trim().toLowerCase(); });
   var ci = function (n) { return head.indexOf(n); };
   var iQ = ci('question text'), iT = ci('question type'), iC = ci('correct answer');
   var iE = head.findIndex(function (h) { return /explanation/.test(h); });
   var iO = [1, 2, 3, 4, 5].map(function (n) { return ci('option ' + n); });
-  if (iQ < 0) throw new Error('Kolom "Question Text" tidak ditemukan. Pakai template Excel Quizizz.');
+  if (iQ < 0) throw new Error('Kolom "Question Text" tidak ditemukan. Pakai template Excel Quizizz/Wayground.');
+  // template Wayground: baris ke-2 berisi keterangan kolom ("Text of the question ... (required)") → lewati
+  while (rows.length && /^text of the question/i.test(String(rows[0][iQ] || '').trim())) rows.shift();
   var ex = {}, judul = '';
   wb.SheetNames.forEach(function (n) {
     if (/penjelasan|explanation|pembahasan/i.test(n)) {
@@ -6640,13 +6642,14 @@ function arParseQuizizz(wb) {
     }
     if (/petunjuk|info/i.test(n)) rowsOf(n).forEach(function (r) { if (/^judul$/i.test(String(r[0]).trim()) && r[1]) judul = String(r[1]); });
   });
-  var out = [], skip = 0;
-  rows.forEach(function (r, j) {
+  var out = [], skip = 0, nomor = 0;
+  rows.forEach(function (r) {
     var p = String(r[iQ] || '').trim(); if (!p) return;
+    nomor++;
     var ty = String(iT >= 0 ? r[iT] : '').toLowerCase();
     var o = iO.map(function (i) { return i >= 0 ? String(r[i]).trim() : ''; });
     var ca = String(iC >= 0 ? r[iC] : '').split(/[,;\s]+/).map(Number).filter(function (n) { return n >= 1 && n <= 5; });
-    var e = ex[j + 1] || (iE >= 0 ? String(r[iE] || '').trim() : '');
+    var e = ex[nomor] || (iE >= 0 ? String(r[iE] || '').trim() : '');
     if (/fill|blank|isian/.test(ty)) {
       var a = (ca.length ? ca.map(function (n) { return o[n - 1]; }) : o).filter(Boolean);
       if (a.length) out.push({ t: 'isian', p: p, a: a, ex: e }); else skip++;
