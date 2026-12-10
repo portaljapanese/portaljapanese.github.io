@@ -6717,17 +6717,19 @@ function arUploadBox(el, onDone) {
   box.addEventListener('dragleave', function (e) { if (!box.contains(e.relatedTarget)) box.classList.remove('on'); });
   box.addEventListener('drop', function (e) { e.preventDefault(); e.stopPropagation(); box.classList.remove('on'); if (!sibuk) baca(e.dataTransfer && e.dataTransfer.files); });
 }
+// jumlah murid berbeda + berapa kali (kuis arena) paket ini dipakai (dihitung mulai 8 Des 2026; 'kali' butuh Code.gs 10 Des)
+function arPakaiTxt(k) { return k.murid ? '👥 ' + k.murid + ' murid' + (k.kali ? ' · ' + k.kali + '× kuis' : '') + (k.terakhir ? ' · terakhir ' + esc(k.terakhir) : '') : 'belum dipakai'; }
 function arPaketPage() {
   arenaStop();
   var p = arPanel(); p.innerHTML = '<div class="loading">Memuat paket soal…</div>';
   call('arenaPaketList', state.token).then(function (list) {
     p.innerHTML = '<div class="ar-wrap"><div class="ar-card"><div class="ar-row" style="justify-content:space-between"><h3 style="margin:0">📦 Paket soal arena</h3>' +
       '<button class="btn alt" type="button" id="arBack">Kembali</button></div><p class="ar-muted">Upload sekali, bisa dipilih lagi untuk turnamen berikutnya. Penjelasan hanya terlihat oleh Sensei.</p>' +
-      '<div id="arUp"></div><div class="ar-tbx" style="margin-top:12px"><table class="ar-tbl"><tr><th>Paket</th><th>Soal</th><th>Diunggah</th><th></th></tr>' +
+      '<div id="arUp"></div><div class="ar-tbx" style="margin-top:12px"><table class="ar-tbl"><tr><th>Paket</th><th>Soal</th><th>Diunggah</th><th>Dipakai</th><th></th></tr>' +
       (list.length ? list.map(function (k) {
-        return '<tr><td>' + esc(k.judul) + '</td><td>' + (k.pg + k.isian) + ' <span class="ar-tag">PG ' + k.pg + '</span><span class="ar-tag">isian ' + k.isian + '</span></td><td>' + esc(k.tanggal) + '</td>' +
+        return '<tr><td>' + esc(k.judul) + '</td><td>' + (k.pg + k.isian) + ' <span class="ar-tag">PG ' + k.pg + '</span><span class="ar-tag">isian ' + k.isian + '</span></td><td>' + esc(k.tanggal) + '</td><td>' + arPakaiTxt(k) + '</td>' +
           '<td><button class="btn alt" type="button" data-lht="' + esc(k.id) + '">Lihat</button> <button class="btn alt" type="button" data-hps="' + esc(k.id) + '">Hapus</button></td></tr>';
-      }).join('') : '<tr><td colspan="4" class="ar-muted">Belum ada paket.</td></tr>') + '</table></div><div id="arLht"></div></div></div>';
+      }).join('') : '<tr><td colspan="5" class="ar-muted">Belum ada paket.</td></tr>') + '</table></div><div id="arLht"></div></div></div>';
     document.getElementById('arBack').onclick = arHome;
     arUploadBox(document.getElementById('arUp'), function () { arPaketPage(); });
     Array.prototype.forEach.call(p.querySelectorAll('[data-hps]'), function (b) {
@@ -6833,7 +6835,7 @@ function arCreateForm() {
       '<section class="ar-fs"><h4>3 · Sumber soal</h4>' +
       '<div class="ar-fsh"><span class="ar-f"><span>Paket Excel</span></span><button class="btn alt" type="button" id="arUpBtn">⬆ Upload Excel Quizizz</button></div>' +
       '<div class="ar-list" id="arPaket">' + (paket.length ? paket.map(function (k) {
-        return '<label><input type="checkbox" value="' + esc(k.id) + '"> 📦 ' + esc(k.judul) + ' <small>(' + (k.pg + k.isian) + ' soal · isian ' + k.isian + ')</small></label>';
+        return '<label><input type="checkbox" value="' + esc(k.id) + '"> 📦 ' + esc(k.judul) + ' <small>(' + (k.pg + k.isian) + ' soal · isian ' + k.isian + ') · ' + arPakaiTxt(k) + '</small></label>';
       }).join('') : '<p class="ar-muted">Belum ada paket.</p>') + '</div><div id="arUp"></div>' +
       '<label class="ar-f" style="margin-top:12px"><span>Kuis LMS</span><input class="ar-in" id="arCari" placeholder="🔍 Cari kuis… mis. N3, 第2週"></label>' +
       '<div class="ar-list" id="arKuis">' + kuis.map(function (k) {
@@ -9935,7 +9937,7 @@ function kzForm(cfgPakai) {
         return '<button type="button" class="kz-mode' + (c.mode === m[0] ? ' on' : '') + '" data-mode="' + m[0] + '" aria-pressed="' + (c.mode === m[0]) + '">' + m[1] + '<small>' + m[2] + '</small></button>';
       }).join('') + '</div><p class="ar-muted" id="kzModeInfo"></p>'
       + '<details class="ar-dt" open><summary>📚 Sumber soal <small id="kzSrcN"></small></summary><div class="ar-dtb"><div class="ar-lab">Paket Excel</div><div class="ar-list" id="kzPaket">' + (paket.length ? paket.map(function (k) {
-        return '<label><input type="checkbox" value="' + esc(k.id) + '"> 📦 ' + esc(k.judul) + ' <small>(' + (k.pg + k.isian) + ' soal · isian ' + k.isian + ')</small></label>';
+        return '<label><input type="checkbox" value="' + esc(k.id) + '"> 📦 ' + esc(k.judul) + ' <small>(' + (k.pg + k.isian) + ' soal · isian ' + k.isian + ') · ' + arPakaiTxt(k) + '</small></label>';
       }).join('') : '<p class="ar-muted">Belum ada paket. Upload lewat 📦 Paket soal (Excel) di beranda Arena.</p>') + '</div>'
       + '<div class="ar-lab">Kuis LMS</div><input class="ar-in" id="kzCari" placeholder="Cari kuis… mis. N3, 第2週" style="width:100%">'
       + '<div class="ar-list" id="kzKuis">' + kuis.map(function (k) { return '<label><input type="checkbox" value="' + esc(k.kuis_id) + '"> ' + esc(lab(k)) + ' <small>(' + k.jumlah_soal + ')</small></label>'; }).join('') + '</div></div></details>'
@@ -10094,7 +10096,7 @@ function kzBuat(mode) {
     var kunci = qs.map(function (q) { return q.t === 'isian' ? { t: 'isian', a: q.a } : { t: 'pg', k: q.k }; });
     var qsKirim = cfg.mode === 'test' ? qs.map(function (q) { return q.t === 'isian' ? { t: 'isian', p: q.p } : { t: 'pg', p: q.p, o: q.o }; }) : qs;
     err.textContent = 'Menyimpan kunci jawaban…';
-    return call('kuisArenaKunciSimpan', state.token, { id: kid, kode: code, judul: judul, mode: cfg.mode, kunci: kunci }).then(function () {
+    return call('kuisArenaKunciSimpan', state.token, { id: kid, kode: code, judul: judul, mode: cfg.mode, kunci: kunci, paket: cfg.uji ? [] : pk }).then(function () {
       return AR.db.ref('arena/t/' + code).set({ host: AR.uid, nama: judul, dibuat: firebase.database.ServerValue.TIMESTAMP,
         kz: { v: 1, id: kid, st: 'lobby', judul: judul, cfg: cfg, qs: qsKirim } });
     });
