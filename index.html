@@ -6404,17 +6404,29 @@ function arLoad(src) {
     document.head.appendChild(s);
   });
 }
+var AR_PUTUS = '⚠️ Server Arena tidak bisa dihubungi dari jaringan ini. Coba ganti jaringan (misal hotspot HP) atau pakai aplikasi 1.1.1.1 (WARP), lalu tekan lagi.';
 function arFb() {
   if (AR.ready) return AR.ready;
   var B = 'https://www.gstatic.com/firebasejs/10.12.2/';
-  AR.ready = (window.firebase && firebase.database ? Promise.resolve() :
+  var p = (window.firebase && firebase.database ? Promise.resolve() :
     arLoad(B + 'firebase-app-compat.js').then(function () { return Promise.all([arLoad(B + 'firebase-auth-compat.js'), arLoad(B + 'firebase-database-compat.js')]); }))
     .then(function () { if (!firebase.apps.length) firebase.initializeApp(AR_CFG); return firebase.auth().signInAnonymously(); })
     .then(function (c) {
       AR.uid = c.user.uid; AR.db = firebase.database();
-      AR.db.ref('.info/serverTimeOffset').on('value', function (s) { AR.off = s.val() || 0; });
+      return new Promise(function (res) {
+        var ref = AR.db.ref('.info/connected');
+        var fn = function (s) { if (s.val() === true) { ref.off('value', fn); res(); } };
+        ref.on('value', fn);
+      });
     })
-    .catch(function (e) { AR.ready = null; throw e; });
+    .then(function () {
+      if (!AR.offOn) { AR.offOn = true; AR.db.ref('.info/serverTimeOffset').on('value', function (s) { AR.off = s.val() || 0; }); }
+    });
+  var tm;
+  var batas = new Promise(function (_, rej) { tm = setTimeout(function () { rej(new Error(AR_PUTUS)); }, 15000); });
+  AR.ready = Promise.race([p, batas])
+    .then(function () { clearTimeout(tm); })
+    .catch(function (e) { clearTimeout(tm); AR.ready = null; throw e; });
   return AR.ready;
 }
 function arNow() { return Date.now() + AR.off; }
