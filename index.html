@@ -9954,7 +9954,7 @@ function kzForm(cfgPakai) {
       + '<div class="ar-lab">Kuis LMS</div><input class="ar-in" id="kzCari" placeholder="Cari kuis… mis. N3, 第2週" style="width:100%">'
       + '<div class="ar-list" id="kzKuis">' + kuis.map(function (k) { return '<label><input type="checkbox" value="' + esc(k.kuis_id) + '"> ' + esc(lab(k)) + ' <small>(' + k.jumlah_soal + ')</small></label>'; }).join('') + '</div></div></details>'
       + '<details class="ar-dt" open><summary>⚙️ Pengaturan <small>jumlah soal, waktu, tim, bonus</small></summary><div class="ar-dtb"><div class="kz-set">'
-      + '<label>Jumlah soal <input class="ar-in" id="kzN" type="number" min="3" max="60" value="' + c.n + '" style="width:80px"></label>'
+      + '<label>Jumlah soal <input class="ar-in" id="kzN" type="number" min="3" max="120" value="' + c.n + '" style="width:80px"></label>'
       + '<label>Waktu per soal ' + sel('kzT', [[10, '10 detik'], [15, '15 detik'], [20, '20 detik'], [30, '30 detik'], [45, '45 detik'], [60, '60 detik'], [0, 'Tanpa batas']], c.timer) + '</label>'
       + '<span class="kz-tm"><label>Jumlah tim ' + sel('kzTeams', [[2, '2 tim'], [3, '3 tim'], [4, '4 tim']], c.teams) + '</label>'
       + '<label>Skor tim ' + sel('kzTs', [['avg', 'rata-rata anggota'], ['sum', 'jumlah anggota']], c.tskor) + '</label>'
@@ -10042,7 +10042,7 @@ function kzForm(cfgPakai) {
 }
 function kzBacaForm(mode) {
   var p = arPanel(), g = function (id) { return document.getElementById(id); }, c = kzCfgAwal();
-  c.mode = mode; c.n = Math.max(3, Math.min(60, Math.round(+g('kzN').value || 15))); c.timer = +g('kzT').value;
+  c.mode = mode; c.n = Math.max(3, Math.min(120, Math.round(+g('kzN').value || 15))); c.timer = +g('kzT').value;
   c.makan = g('kzMakan') ? +g('kzMakan').value : -1;
   c.botN = g('kzBotN') ? Math.max(0, Math.min(40, Math.round(+g('kzBotN').value || 0))) : 0; c.botLv = g('kzBotLv') ? +g('kzBotLv').value || 2 : 2; c.uji = c.botN > 0;
   c.botK = arBotKarPeserta('kzBotK').map(function (b) { return { id: b.u.replace(/^~bot_/, ''), nama: b.nama, av: b.av, lv: b.lv }; });
