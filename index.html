@@ -10086,7 +10086,7 @@ function kzBuat(mode) {
   if (!ks.length && !pk.length) { err.textContent = 'Pilih minimal 1 paket atau kuis sebagai sumber soal.'; return; }
   var cfg = kzBacaForm(mode), code, qs = [], ex = [];
   btn.disabled = true; err.textContent = 'Menyiapkan soal…';
-  call('arenaSoal', state.token, ks, 600, pk).then(function (pool) {
+  call('arenaSoal', state.token, ks, 600, pk, !cfg.acakSoal).then(function (pool) {
     if (pool.length < 3) throw new Error('Soal yang bisa dipakai hanya ' + pool.length + '. Tambah paket/kuis lain.');
     pool.slice(0, cfg.n).forEach(function (s) {
       if (s.t === 'isian') qs.push({ t: 'isian', p: s.p, a: s.a });
