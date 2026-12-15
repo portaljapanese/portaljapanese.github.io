@@ -8912,7 +8912,7 @@ function arTokoGuru() {
     }).join('') + '</table></div>' : '<p class="ar-muted">Belum ada penukaran.</p>') + '</div>';
     h += '<div class="ar-card"><h3>🎁 Daftar hadiah di kelas</h3><div class="ar-tbx"><table class="ar-tbl">' + (r.offline.length ? r.offline.map(function (x) {
       return '<tr><td><b>' + esc(x.nama) + '</b><div class="ar-muted">' + esc(x.deskripsi) + '</div></td><td>🪙 ' + x.harga + '</td><td>' + (x.stok === '' ? '∞' : 'stok ' + esc(x.stok)) + '</td>' +
-        '<td><button class="btn alt" type="button" data-he="' + esc(x.id) + '">✏️ Edit</button> <button class="btn alt" type="button" data-ak="' + esc(x.id) + '" data-on="' + (x.aktif ? 0 : 1) + '">' + (x.aktif ? 'Sembunyikan' : 'Tampilkan') + '</button></td></tr>';
+        '<td><button class="btn alt" type="button" data-he="' + esc(x.id) + '">✏️ Edit</button> <button class="btn alt" type="button" data-ak="' + esc(x.id) + '" data-on="' + (x.aktif ? 0 : 1) + '">' + (x.aktif ? 'Sembunyikan' : 'Tampilkan') + '</button> <button class="btn alt" type="button" data-hx="' + esc(x.id) + '" aria-label="Hapus hadiah">🗑 Hapus</button></td></tr>';
     }).join('') : '<tr><td class="ar-muted">Belum ada.</td></tr>') + '</table></div>' +
       '<div class="ar-row" style="margin-top:10px"><input class="ar-in" id="arHn" placeholder="Nama hadiah (mis. Free pulang cepat)" style="flex:1;min-width:200px">' +
       '<input class="ar-in" id="arHh" type="number" placeholder="Harga" style="width:90px"><input class="ar-in" id="arHs" type="number" placeholder="Stok (kosong = ∞)" style="width:150px"></div>' +
@@ -8937,6 +8937,15 @@ function arTokoGuru() {
     });
     Array.prototype.forEach.call(p.querySelectorAll('[data-ak]'), function (b) {
       b.onclick = function () { b.disabled = true; call('hadiahAktif', state.token, b.getAttribute('data-ak'), b.getAttribute('data-on') === '1').then(arToko).catch(function (e) { alert(e.message); }); };
+    });
+    // 🗑 Hapus hadiah di kelas (15 Des 2026): permanen, pakai konfirmasi
+    Array.prototype.forEach.call(p.querySelectorAll('[data-hx]'), function (b) {
+      b.onclick = function () {
+        var x = (r.offline || []).filter(function (o) { return o.id === b.getAttribute('data-hx'); })[0]; if (!x) return;
+        if (!confirm('Hapus hadiah "' + x.nama + '" secara permanen?\nTidak bisa dibatalkan. Kupon yang sudah ditukar murid tetap tercatat.\n\n(Kalau cuma mau menghilangkan sementara, pakai Sembunyikan.)')) return;
+        b.disabled = true; b.textContent = 'Menghapus…';
+        call('hadiahHapus', state.token, x.id).then(arToko).catch(function (e) { b.disabled = false; b.textContent = '🗑 Hapus'; alert(e.message); });
+      };
     });
     // ✏️ Edit hadiah di kelas (15 Des 2026): form isian nama/harga/stok/keterangan muncul di bawah tabel (selebar kartu)
     Array.prototype.forEach.call(p.querySelectorAll('[data-he]'), function (b) {
