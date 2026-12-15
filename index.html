@@ -8912,7 +8912,7 @@ function arTokoGuru() {
     }).join('') + '</table></div>' : '<p class="ar-muted">Belum ada penukaran.</p>') + '</div>';
     h += '<div class="ar-card"><h3>🎁 Daftar hadiah di kelas</h3><div class="ar-tbx"><table class="ar-tbl">' + (r.offline.length ? r.offline.map(function (x) {
       return '<tr><td><b>' + esc(x.nama) + '</b><div class="ar-muted">' + esc(x.deskripsi) + '</div></td><td>🪙 ' + x.harga + '</td><td>' + (x.stok === '' ? '∞' : 'stok ' + esc(x.stok)) + '</td>' +
-        '<td><button class="btn alt" type="button" data-ak="' + esc(x.id) + '" data-on="' + (x.aktif ? 0 : 1) + '">' + (x.aktif ? 'Sembunyikan' : 'Tampilkan') + '</button></td></tr>';
+        '<td style="white-space:nowrap"><button class="btn alt" type="button" data-he="' + esc(x.id) + '">✏️ Edit</button> <button class="btn alt" type="button" data-ak="' + esc(x.id) + '" data-on="' + (x.aktif ? 0 : 1) + '">' + (x.aktif ? 'Sembunyikan' : 'Tampilkan') + '</button></td></tr>';
     }).join('') : '<tr><td class="ar-muted">Belum ada.</td></tr>') + '</table></div>' +
       '<div class="ar-row" style="margin-top:10px"><input class="ar-in" id="arHn" placeholder="Nama hadiah (mis. Free pulang cepat)" style="flex:1;min-width:200px">' +
       '<input class="ar-in" id="arHh" type="number" placeholder="Harga" style="width:90px"><input class="ar-in" id="arHs" type="number" placeholder="Stok (kosong = ∞)" style="width:150px"></div>' +
@@ -8937,6 +8937,29 @@ function arTokoGuru() {
     });
     Array.prototype.forEach.call(p.querySelectorAll('[data-ak]'), function (b) {
       b.onclick = function () { b.disabled = true; call('hadiahAktif', state.token, b.getAttribute('data-ak'), b.getAttribute('data-on') === '1').then(arToko).catch(function (e) { alert(e.message); }); };
+    });
+    // ✏️ Edit hadiah di kelas (15 Des 2026): baris jadi isian nama/harga/stok/keterangan
+    Array.prototype.forEach.call(p.querySelectorAll('[data-he]'), function (b) {
+      b.onclick = function () {
+        var x = (r.offline || []).filter(function (o) { return o.id === b.getAttribute('data-he'); })[0], tr = b.closest('tr'); if (!x || !tr) return;
+        var lb = function (t, inp) { return '<label style="display:flex;flex-direction:column;gap:2px;font-size:12px">' + t + inp + '</label>'; };
+        tr.innerHTML = '<td colspan="4"><div class="ar-row" style="align-items:flex-end">'
+          + lb('Nama hadiah', '<input class="ar-in" data-f="nama" value="' + esc(x.nama) + '" style="min-width:200px">')
+          + lb('Harga 🪙', '<input class="ar-in" data-f="harga" type="number" min="1" value="' + esc(String(x.harga)) + '" style="width:90px">')
+          + lb('Stok (kosong = ∞)', '<input class="ar-in" data-f="stok" type="number" min="0" value="' + esc(String(x.stok == null ? '' : x.stok)) + '" style="width:130px">')
+          + '</div><div class="ar-row" style="margin-top:6px;align-items:flex-end">'
+          + lb('Keterangan (opsional)', '<input class="ar-in" data-f="deskripsi" value="' + esc(x.deskripsi || '') + '" style="min-width:240px">')
+          + '<button class="btn" type="button" data-hs>💾 Simpan</button><button class="btn alt" type="button" data-hb>Batal</button></div>'
+          + '<p class="ar-muted" style="font-size:12px;margin:4px 0 0">Kupon yang sudah ditukar murid tidak ikut berubah.</p><div class="error" data-hm></div></td>';
+        var f = function (k) { return tr.querySelector('[data-f="' + k + '"]').value; };
+        tr.querySelector('[data-f="nama"]').focus();
+        tr.querySelector('[data-hb]').onclick = function () { arToko(); };
+        tr.querySelector('[data-hs]').onclick = function () {
+          var sb = this, msg = tr.querySelector('[data-hm]'); sb.disabled = true; msg.textContent = 'Menyimpan…';
+          call('hadiahUbah', state.token, { id: x.id, nama: f('nama'), harga: f('harga'), stok: f('stok'), deskripsi: f('deskripsi') })
+            .then(arToko).catch(function (e) { sb.disabled = false; msg.textContent = e.message; });
+        };
+      };
     });
     document.getElementById('arHadd').onclick = function () {
       var btn = this, msg = document.getElementById('arHmsg'); btn.disabled = true;
