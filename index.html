@@ -9689,6 +9689,34 @@ var KZ_SERANG = ['atk', 'gl', 'bt', 'bomb', 'mag', 'slow', 'lock', 'col', 'wh'],
 // 🧤 Colong (20 Nov 2026): daftar power-up yang sedang dipegang pemain lain (dari hadir/<key>/pws)
 function kzPwsOf(key) { var h = KZ.M[key], a = h && h.pws; a = Array.isArray(a) ? a : (a ? Object.keys(a).map(function (k) { return a[k]; }) : []); return a.filter(function (k) { return !!KZ_PW[k]; }); }
 var KZ_FOOD = { cup: 150, roti: 300, bento: 600 };
+// 15 Des 2026: pengaturan terakhir & anggota tim terakhir (dari preset tersembunyi __terakhir:/__tim: di server)
+var KZ_LALU = { cfg: null, tim: null };
+// batas item per sumber: {mkK, mkT, srK, srT} (-1 = tanpa batas). Kuis/preset lama: batas total makan/serang (lama: true)
+function kzBatas(c) {
+  c = c || kzCfg(); if (c.batas && typeof c.batas === 'object') return c.batas;
+  var m = c.makan == null || c.makan === '' ? -1 : +c.makan, s = c.serang == null || c.serang === '' ? -1 : +c.serang;
+  return { mkK: m, mkT: m, srK: s, srT: s, lama: true };
+}
+function kzCfgLalu() {
+  var c = kzCfgAwal(), x = KZ_LALU.cfg; if (!x || !x.mode) return c;
+  Object.keys(c).forEach(function (k) { if (x[k] !== undefined) c[k] = x[k]; });
+  if (!x.batas) c.batas = null;
+  KZ_PWK.forEach(function (k) { if (typeof c.bobot[k] !== 'number') c.bobot[k] = 5; if (c.wajib[k] === undefined) c.wajib[k] = false; });
+  return c;
+}
+function kzSimpanLalu(cfg) {
+  var u = state.user && state.user.username; if (!u) return;
+  var c2 = {}; Object.keys(kzCfgAwal()).forEach(function (k) { if (cfg[k] !== undefined) c2[k] = cfg[k]; });
+  KZ_LALU.cfg = c2; call('kuisArenaPreset', state.token, 'simpan', '__terakhir:' + u, c2).catch(function () {});
+}
+function kzSimpanTim() {
+  var u = state.user && state.user.username; if (!u || !KZ.meta) return;
+  var tim = KZ.meta.tim || {}, lama = (KZ_LALU.tim && KZ_LALU.tim.tim) || {}, baru = {};
+  Object.keys(lama).forEach(function (k) { baru[k] = lama[k]; });
+  Object.keys(tim).forEach(function (k) { if (KZ.M[k] && k.charAt(0) !== '~') baru[k] = +tim[k]; });
+  KZ_LALU.tim = { n: +kzCfg().teams || 2, tim: baru };
+  call('kuisArenaPreset', state.token, 'simpan', '__tim:' + u, KZ_LALU.tim).catch(function () {});
+}
 // nilai efek item Kuis Arena yang bisa diatur Sensei per kuis (cfg.efek); kosong = nilai standar ini (19 Nov 2026)
 var KZ_EF0 = { cup: 150, roti: 300, bento: 600, bomb: 500, bombS: 250, atk: 300, mag: 200, gift: 800 };
 var KZ_EF_LBL = [['cup', '🧁 Cupcake: +poin kalau benar'], ['roti', '🍞 Roti: +poin kalau benar'], ['bento', '🍱 Bento: +poin kalau benar'], ['bomb', '💣 Bom: lawan −poin'], ['bombS', '💣 Bom meledak di tangan sendiri: −poin'], ['atk', '⚔️ Serang: lawan −poin'], ['mag', '🧲 Magnet: curi poin'], ['gift', '🎁 Kado: +poin untuk teman']];
@@ -9714,7 +9742,7 @@ function kzBobotAwal() { var o = {}; KZ_PWK.forEach(function (k) { o[k] = 5; });
 function kzWajibAwal() { var o = {}; KZ_SERANG.forEach(function (k) { o[k] = true; }); return o; }
 function kzCfgAwal() {
   var d = { mode: 'solo', n: 15, timer: 20, acakSoal: true, acakOpsi: true, jawab: true, lb: true, speed: true, streak: true,
-    pw: true, tas: true, freq: 'normal', bobot: kzBobotAwal(), wajib: kzWajibAwal(), redeem: true, teams: 2, tnama: ['', '', '', ''], makan: -1, serang: -1, efek: {}, tskor: 'avg', maxLanggar: 3, maks: {} };
+    pw: true, tas: true, freq: 'normal', bobot: kzBobotAwal(), wajib: kzWajibAwal(), redeem: true, teams: 2, tnama: ['', '', '', ''], makan: -1, serang: -1, batas: null, efek: {}, tskor: 'avg', maxLanggar: 3, maks: {} };
   try { var s = JSON.parse(load('kz_cfg') || 'null'); if (s) for (var k in d) if (s[k] !== undefined) d[k] = s[k]; } catch (e) {}
   KZ_PWK.forEach(function (k) { if (typeof d.bobot[k] !== 'number') d.bobot[k] = 5; if (d.wajib[k] === undefined) d.wajib[k] = false; });
   return d;
@@ -9933,10 +9961,12 @@ function kzForm(cfgPakai) {
   arenaStop();
   var p = arPanel(); p.innerHTML = '<div class="loading">Memuat…</div>';
   Promise.all([call('arenaPaketList', state.token), call('hadiahPilihan', state.token).catch(function () { return null; }), call('kuisArenaPreset', state.token, 'list').catch(function () { return []; }), call('botList', state.token).catch(function () { return []; })]).then(function (res) {
-    var paket = res[0] || []; AR.hjPil = res[1] || { kostum: [], game: [] }; KZ.presets = res[2] || []; AR.botKar = res[3] || [];
+    var paket = res[0] || []; AR.hjPil = res[1] || { kostum: [], game: [] }; var psAll = res[2] || [], psU = (state.user && state.user.username) || '';
+    KZ.presets = psAll.filter(function (x) { return String(x.nama).indexOf('__') !== 0; }); AR.botKar = res[3] || [];
+    psAll.forEach(function (x) { if (x.nama === '__terakhir:' + psU) KZ_LALU.cfg = x.cfg; else if (x.nama === '__tim:' + psU) KZ_LALU.tim = x.cfg; });
     var kuis = ((state.dash && state.dash.kuis) || []).filter(function (k) { return k.jumlah_soal > 0; });
     var lab = function (k) { var c = (typeof catOf === 'function') ? catOf(k.kuis_id, k.judul, '', k.kategori) : ['', '']; return (c[0] ? c[0] + ' · ' : '') + (c[1] ? c[1] + ' — ' : '') + k.judul; };
-    var c = cfgPakai && cfgPakai.mode ? cfgPakai : kzCfgAwal();
+    var c = cfgPakai && cfgPakai.mode ? cfgPakai : kzCfgLalu(), bts = kzBatas(c);
     var sel = function (id, opts, def) { return '<select class="ar-in" id="' + id + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(o[0]) === String(def) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'; };
     var ck = function (k, l) { return '<label class="kz-ck"><input type="checkbox" data-k="' + k + '"' + (c[k] ? ' checked' : '') + '> ' + l + '</label>'; };
     var h = '<div class="kz"><div class="ar-card"><h3>🎯 Buat Kuis Arena</h3>'
@@ -9964,8 +9994,10 @@ function kzForm(cfgPakai) {
       + '<span class="kz-jw">' + ck('jawab', 'Tampilkan jawaban benar setelah menjawab') + '</span>'
       + '<span class="kz-nt">' + ck('lb', 'Murid bisa melihat peringkat') + ck('speed', 'Bonus kecepatan (sampai +400)') + ck('streak', 'Bonus streak (sampai +500)')
       + ck('redeem', 'Soal penebusan (ulang 1 soal yang salah di akhir)') + ck('pw', 'Power-up &amp; item (saklar utama: kalau tidak dicentang, SEMUA item mati, termasuk dari Tas)') + ck('tas', 'Murid boleh memakai item dari 🎒 Tas (dibeli di toko; hanya berlaku kalau Power-up dicentang)')
-      + '<label class="kz-ck" style="flex-basis:100%">🍱 Makanan (🧁 Cupcake + 🍞 Roti + 🍱 Bento) boleh dipakai tiap murid, dari kuis + dari Tas dihitung bersama: ' + sel('kzMakan', [[-1, 'tanpa batas'], [0, 'tidak boleh sama sekali'], [1, 'maks 1× per kuis'], [2, 'maks 2× per kuis'], [3, 'maks 3× per kuis'], [5, 'maks 5× per kuis'], [10, 'maks 10× per kuis']], c.makan == null ? -1 : c.makan) + '</label>'
-      + '<label class="kz-ck" style="flex-basis:100%">⚔️ Item serangan (' + KZ_SERANG.map(function (k) { return KZ_PW[k] ? KZ_PW[k].i : ''; }).join('') + ' Serang, Glitch, Bocah Tawuran, Bom, Magnet, Siput, Kunci Item, Colong, Peluit Wasit) boleh dipakai tiap murid, dari kuis + dari Tas dihitung bersama: ' + sel('kzSerang', [[-1, 'tanpa batas'], [0, 'tidak boleh sama sekali'], [1, 'maks 1× per kuis'], [2, 'maks 2× per kuis'], [3, 'maks 3× per kuis'], [5, 'maks 5× per kuis'], [10, 'maks 10× per kuis']], c.serang == null ? -1 : c.serang) + '</label>'
+      + '<div class="kz-batas" style="grid-column:1/-1;margin-top:6px"><div class="ar-lab">🎯 Batas pemakaian item per murid (dalam 1 kuis)</div>'
+      + '<table style="border-collapse:collapse;width:100%;max-width:600px"><tr><th></th><th style="text-align:left;padding:4px 6px">🎁 Dari kuis (power-up)</th><th style="text-align:left;padding:4px 6px">🎒 Dari Tas</th></tr>'
+      + '<tr><td style="padding:4px 6px">🍱 Makanan<br><small class="ar-muted">🧁 Cupcake, 🍞 Roti, 🍱 Bento</small></td><td style="padding:4px 6px">' + sel('kzMkK', [[-1, 'tanpa batas'], [0, 'tidak boleh'], [1, 'maks 1×'], [2, 'maks 2×'], [3, 'maks 3×'], [4, 'maks 4×'], [5, 'maks 5×'], [10, 'maks 10×']], bts.mkK) + '</td><td style="padding:4px 6px">' + sel('kzMkT', [[-1, 'tanpa batas'], [0, 'tidak boleh'], [1, 'maks 1×'], [2, 'maks 2×'], [3, 'maks 3×'], [4, 'maks 4×'], [5, 'maks 5×'], [10, 'maks 10×']], bts.mkT) + '</td></tr>'
+      + '<tr><td style="padding:4px 6px">⚔️ Item serangan<br><small class="ar-muted">' + KZ_SERANG.map(function (k) { return KZ_PW[k] ? KZ_PW[k].i : ''; }).join('') + ' Serang, Glitch, Bocah Tawuran, Bom, Magnet, Siput, Kunci Item, Colong, Peluit Wasit</small></td><td style="padding:4px 6px">' + sel('kzSrK', [[-1, 'tanpa batas'], [0, 'tidak boleh'], [1, 'maks 1×'], [2, 'maks 2×'], [3, 'maks 3×'], [4, 'maks 4×'], [5, 'maks 5×'], [10, 'maks 10×']], bts.srK) + '</td><td style="padding:4px 6px">' + sel('kzSrT', [[-1, 'tanpa batas'], [0, 'tidak boleh'], [1, 'maks 1×'], [2, 'maks 2×'], [3, 'maks 3×'], [4, 'maks 4×'], [5, 'maks 5×'], [10, 'maks 10×']], bts.srT) + '</td></tr></table></div>'
       + '<p class="ar-muted" style="grid-column:1/-1;margin:2px 0 0">ℹ️ Item <b>dari kuis</b> = didapat acak saat menjawab benar, hangus kalau tidak dipakai sampai kuis selesai. Item <b>dari 🎒 Tas</b> = dibeli murid di toko, hanya berkurang kalau dipakai. Mau tanpa item sama sekali: hilangkan centang Power-up.</p>'
       + '</span></div></div></details>'
       + '<details class="ar-dt"><summary>🤖 Bot <small>bot uji coba &amp; bot karakter</small></summary><div class="ar-dtb"><div class="kz-set"><label>Jumlah bot <input class="ar-in" id="kzBotN" type="number" min="0" max="40" value="0" style="width:80px"></label><label>Level bot ' + sel('kzBotLv', [[1, 'Mudah'], [2, 'Sedang'], [3, 'Sulit']], 2) + '</label></div>'
@@ -10044,12 +10076,15 @@ function kzForm(cfgPakai) {
 function kzBacaForm(mode) {
   var p = arPanel(), g = function (id) { return document.getElementById(id); }, c = kzCfgAwal();
   c.mode = mode; c.n = Math.max(3, Math.min(120, Math.round(+g('kzN').value || 15))); c.timer = +g('kzT').value;
-  c.makan = g('kzMakan') ? +g('kzMakan').value : -1;
+  if (g('kzMkK')) {
+    c.batas = { mkK: +g('kzMkK').value, mkT: +g('kzMkT').value, srK: +g('kzSrK').value, srT: +g('kzSrT').value };
+    var gab = function (a, b) { return a < 0 || b < 0 ? -1 : a + b; }; // untuk portal lama yang belum kenal c.batas
+    c.makan = gab(c.batas.mkK, c.batas.mkT); c.serang = gab(c.batas.srK, c.batas.srT);
+  }
   c.botN = g('kzBotN') ? Math.max(0, Math.min(40, Math.round(+g('kzBotN').value || 0))) : 0; c.botLv = g('kzBotLv') ? +g('kzBotLv').value || 2 : 2; c.uji = c.botN > 0;
   c.botK = arBotKarPeserta('kzBotK').map(function (b) { return { id: b.u.replace(/^~bot_/, ''), nama: b.nama, av: b.av, lv: b.lv }; });
   c.efek = {}; p.querySelectorAll('input[data-ef]').forEach(function (i) { if (i.value !== '' && +i.value >= 0) c.efek[i.dataset.ef] = Math.min(100000, Math.round(+i.value)); });
   c.efekStd = {}; Object.keys(KZ_EF0).forEach(function (k) { c.efekStd[k] = kzEfStd(k); });
-  c.serang = g('kzSerang') ? +g('kzSerang').value : -1;
   c.teams = +g('kzTeams').value; c.tnama = [0, 1, 2, 3].map(function (i) { var e = g('kzTn' + i); return e ? e.value.trim().slice(0, 24) : ''; }); c.tskor = g('kzTs').value; c.maxLanggar = +g('kzMl').value; c.freq = g('kzFq').value;
   p.querySelectorAll('input[data-k]').forEach(function (i) { c[i.dataset.k] = i.checked; });
   p.querySelectorAll('input[data-bb]').forEach(function (i) { c.bobot[i.dataset.bb] = +i.value; });
@@ -10065,6 +10100,7 @@ function kzPreset(aksi, mode) {
     var x = (KZ.presets || []).filter(function (p) { return p.nama === nama; })[0];
     if (!x) { err.textContent = 'Pilih preset dulu.'; return; }
     var c = kzCfgAwal(); for (var k in x.cfg) if (k !== 'hadiah') c[k] = x.cfg[k];
+    if (!x.cfg.batas) c.batas = null;
     KZ_PWK.forEach(function (k) { if (typeof c.bobot[k] !== 'number') c.bobot[k] = 0; if (c.wajib[k] === undefined) c.wajib[k] = false; });
     KZ.psNama = nama; kzForm(c); return;
   }
@@ -10086,6 +10122,7 @@ function kzBuat(mode) {
   var ks = arChecked('#kzKuis'), pk = arChecked('#kzPaket'), judul = document.getElementById('kzJd').value.trim() || 'Kuis Arena';
   if (!ks.length && !pk.length) { err.textContent = 'Pilih minimal 1 paket atau kuis sebagai sumber soal.'; return; }
   var cfg = kzBacaForm(mode), code, qs = [], ex = [];
+  kzSimpanLalu(cfg);
   btn.disabled = true; err.textContent = 'Menyiapkan soal…';
   call('arenaSoal', state.token, ks, 600, pk, !cfg.acakSoal).then(function (pool) {
     if (pool.length < 3) throw new Error('Soal yang bisa dipakai hanya ' + pool.length + '. Tambah paket/kuis lain.');
@@ -10207,7 +10244,7 @@ function kzBotB(k, h, B, now) {
     pws: kzArr(h.pws).filter(function (x) { return !!KZ_PW[x]; }), sh: +h.shield || 0, mir: +h.mir || 0, lock: +h.lock || 0, pk: h.pk || {}, bomb: h.bomb || null };
 }
 function kzBotHabis(b, id) {
-  var c = kzCfg(), pk = b.pk || {}, mk = c.makan, sr = c.serang, n = 0;
+  var c = kzCfg(), pk = b.pk || {}, bt = kzBatas(c), mk = bt.mkK, sr = bt.srK, n = 0;
   if (KZ_FOOD[id] && mk != null && mk !== '' && +mk >= 0) { Object.keys(KZ_FOOD).forEach(function (f) { n += +pk[f] || 0; }); if (n >= +mk) return true; }
   n = 0;
   if (KZ_SERANG.indexOf(id) >= 0 && sr != null && sr !== '' && +sr >= 0) { KZ_SERANG.forEach(function (f) { n += +pk[f] || 0; }); if (n >= +sr) return true; }
@@ -10373,7 +10410,8 @@ function kzHostCek() {
     Object.keys(tim).forEach(function (k) { if (KZ.M[k] && cnt[tim[k]] !== undefined) cnt[tim[k]]++; });
     Object.keys(KZ.M).forEach(function (k) {
       if (tim[k] !== undefined) return;
-      var j = cnt.indexOf(Math.min.apply(null, cnt)); cnt[j]++; tim[k] = j; kzRef('kz/tim/' + k).set(j);
+      var lt = KZ_LALU.tim && KZ_LALU.tim.tim, j = lt && lt[k] !== undefined && +lt[k] >= 0 && +lt[k] < n ? +lt[k] : cnt.indexOf(Math.min.apply(null, cnt));
+      cnt[j]++; tim[k] = j; kzRef('kz/tim/' + k).set(j);
     });
   }
   if (m.st === 'main') {
@@ -10392,6 +10430,7 @@ function kzHostKlik(ev) {
     if (!Object.keys(KZ.M).length) { kzToast('Belum ada murid yang masuk.'); return; }
     var blm = kzPlayers().filter(function (p) { return !p.siap; });
     if (blm.length && !confirm('Belum semua menekan Ready.\nBelum siap: ' + blm.map(function (p) { return p.nama; }).join(', ') + '\nTetap mulai sekarang?')) return;
+    if (kzTeam()) kzSimpanTim();
     kzRef('kz').update({ st: 'main', mulai: arNow() + 4000 });
   } else if (t.id === 'kzAkhiri') {
     if (confirm('Akhiri kuis sekarang? Murid yang belum selesai akan dihentikan.')) kzRef('kz').update({ st: 'selesai', akhir: firebase.database.ServerValue.TIMESTAMP });
@@ -10721,25 +10760,23 @@ function kzTick() {
   var pp = document.getElementById('kzPp'); if (pp) pp.hidden = arNow() >= kzPpUntil();
 }
 function kzMaks(id) { var m = kzCfg().maks || {}; return +m[id] > 0 ? +m[id] : 0; }
-function kzHabis(id) {
-  var mx = kzMaks(id), P = KZ.P;
-  // batas total makanan (Cupcake + Roti + Bento) per murid per kuis — cfg.makan: -1/kosong = bebas, 0 = dilarang (19 Nov 2026)
-  var mk = kzCfg().makan;
-  if (KZ_FOOD[id] && mk != null && mk !== '' && +mk >= 0) {
-    var dipakai = 0; Object.keys(KZ_FOOD).forEach(function (f) { dipakai += P && P.pk ? (+P.pk[f] || 0) : 0; });
-    if (+mk === 0) return '🍱 Makanan tidak boleh dipakai di kuis ini';
-    if (dipakai >= +mk) return '🍱 Jatah makanan sudah habis (maks ' + mk + '× per kuis)';
-  }
-  // batas total item serangan (Serang, Bom, Magnet, Siput, Gembok, dll.) per murid per kuis — cfg.serang (19 Nov 2026)
-  var sr = kzCfg().serang;
-  if (KZ_SERANG.indexOf(id) >= 0 && sr != null && sr !== '' && +sr >= 0) {
-    var dpk = 0; KZ_SERANG.forEach(function (f) { dpk += P && P.pk ? (+P.pk[f] || 0) : 0; });
-    if (+sr === 0) return '⚔️ Item serangan tidak boleh dipakai di kuis ini';
-    if (dpk >= +sr) return '⚔️ Jatah item serangan sudah habis (maks ' + sr + '× per kuis)';
-  }
-  return mx && P && P.pk && (+P.pk[id] || 0) >= mx ? 'Batas ' + KZ_PW[id].n + ' sudah habis (maks ' + mx + '× per kuis)' : '';
+function kzHabis(id, dariTas) {
+  // batas makanan & item serangan per murid per kuis (19 Nov 2026); 15 Des 2026: dipisah dari kuis vs dari Tas (kzBatas)
+  var mx = kzMaks(id), P = KZ.P, pk = (P && P.pk) || {}, b = kzBatas();
+  var hit = function (L, sb) { var n = 0; L.forEach(function (f) { var tot = +pk[f] || 0, t = +pk['t_' + f] || 0; n += sb === 'all' ? tot : sb === 't' ? t : Math.max(0, tot - t); }); return n; };
+  var cek = function (L, lim, nm, ic, sb) {
+    if (lim == null || lim === '' || +lim < 0) return '';
+    var asal = sb === 't' ? ' dari Tas' : sb === 'k' ? ' dari kuis' : '';
+    if (+lim === 0) return ic + ' ' + nm + asal + ' tidak boleh dipakai di kuis ini';
+    return hit(L, sb) >= +lim ? ic + ' Jatah ' + nm.toLowerCase() + asal + ' sudah habis (maks ' + lim + '× per kuis)' : '';
+  };
+  var sb = b.lama ? 'all' : dariTas ? 't' : 'k', m = '';
+  if (KZ_FOOD[id]) m = cek(Object.keys(KZ_FOOD), dariTas ? b.mkT : b.mkK, 'Makanan', '🍱', sb);
+  if (!m && KZ_SERANG.indexOf(id) >= 0) m = cek(KZ_SERANG, dariTas ? b.srT : b.srK, 'Item serangan', '⚔️', sb);
+  if (m) return m;
+  return mx && (+pk[id] || 0) >= mx ? 'Batas ' + KZ_PW[id].n + ' sudah habis (maks ' + mx + '× per kuis)' : '';
 }
-function kzHitungPakai(id) { var P = KZ.P; if (!P) return; P.pk = P.pk || {}; P.pk[id] = (+P.pk[id] || 0) + 1; kzJj('item', KZ.cur ? KZ.cur.qi : null, { id: id }); }
+function kzHitungPakai(id) { var P = KZ.P; if (!P) return; P.pk = P.pk || {}; P.pk[id] = (+P.pk[id] || 0) + 1; if (KZ.dariTas) P.pk['t_' + id] = (+P.pk['t_' + id] || 0) + 1; kzJj('item', KZ.cur ? KZ.cur.qi : null, { id: id }); }
 function kzBolehDapat() {
   var P = KZ.P, c = kzCfg(), bb = c.bobot || {};
   var nyerang = P.pws.some(function (k) { return KZ_SERANG.indexOf(k) >= 0; }), tahan = P.shield > 0 || P.pws.indexOf('shd') >= 0;
@@ -10955,7 +10992,7 @@ function kzPopPakai() {
     KZ.tasBusy = true; var go = document.getElementById('kzPopGo'); if (go) { go.disabled = true; go.textContent = 'Mengambil dari Tas…'; }
     call('kuisArenaPakaiItem', state.token, pp.src).then(function (r) {
       KZ.tasBusy = false; kzTasKurang(pp.src, r && r.sisa);
-      P.pws.push(id); pp.src = null; kzPopPakai();
+      P.pws.push(id); pp.src = null; KZ.dariTas = true; try { kzPopPakai(); } finally { KZ.dariTas = false; }
     }).catch(function (e) { KZ.tasBusy = false; kzPopTutup(); kzToast(arErr(e)); kzRender(); });
     return;
   }
@@ -10990,7 +11027,7 @@ function kzPakaiTas(sid) {
   var c = KZ.cur, P = KZ.P; if (!c || c.res || KZ.pop || KZ.tasBusy) return;
   var x = KZ.tas.filter(function (t) { return t.sid === sid; })[0]; if (!x) return;
   if (P.lock > 0) { kzToast('🔒 Power-up terkunci ' + P.lock + ' soal lagi'); return; }
-  var hbT = kzHabis(x.pw); if (hbT) { kzToast(hbT); return; }
+  var hbT = kzHabis(x.pw, true); if (hbT) { kzToast(hbT); return; }
   var id = x.pw;
   if (id === 'shd' && kzSeranganAktif()) {
     KZ.tasBusy = true; kzToast('Mengambil Perisai dari Tas…');
