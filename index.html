@@ -9777,7 +9777,7 @@ function kzBobotAwal() { var o = {}; KZ_PWK.forEach(function (k) { o[k] = 5; });
 function kzWajibAwal() { var o = {}; KZ_SERANG.forEach(function (k) { o[k] = true; }); return o; }
 function kzCfgAwal() {
   var d = { mode: 'solo', n: 15, timer: 20, acakSoal: true, acakOpsi: true, jawab: true, lb: true, speed: true, streak: true,
-    pw: true, tas: true, freq: 'normal', bobot: kzBobotAwal(), wajib: kzWajibAwal(), redeem: true, teams: 2, tnama: ['', '', '', ''], makan: -1, serang: -1, batas: null, efek: {}, tskor: 'avg', maxLanggar: 3, maks: {} };
+    pw: true, tas: true, zona: true, freq: 'normal', bobot: kzBobotAwal(), wajib: kzWajibAwal(), redeem: true, teams: 2, tnama: ['', '', '', ''], makan: -1, serang: -1, batas: null, efek: {}, tskor: 'avg', maxLanggar: 3, maks: {} };
   try { var s = JSON.parse(load('kz_cfg') || 'null'); if (s) for (var k in d) if (s[k] !== undefined) d[k] = s[k]; } catch (e) {}
   KZ_PWK.forEach(function (k) { if (typeof d.bobot[k] !== 'number') d.bobot[k] = 5; if (d.wajib[k] === undefined) d.wajib[k] = false; });
   return d;
@@ -10028,7 +10028,7 @@ function kzForm(cfgPakai) {
       + '</div><div class="kz-cks">' + ck('acakSoal', 'Acak urutan soal tiap murid') + ck('acakOpsi', 'Acak urutan pilihan')
       + '<span class="kz-jw">' + ck('jawab', 'Tampilkan jawaban benar setelah menjawab') + '</span>'
       + '<span class="kz-nt">' + ck('lb', 'Murid bisa melihat peringkat') + ck('speed', 'Bonus kecepatan (sampai +400)') + ck('streak', 'Bonus streak (sampai +500)')
-      + ck('redeem', 'Soal penebusan (ulang 1 soal yang salah di akhir)') + ck('pw', 'Power-up &amp; item (saklar utama: kalau tidak dicentang, SEMUA item mati, termasuk dari Tas)') + ck('tas', 'Murid boleh memakai item dari 🎒 Tas (dibeli di toko; hanya berlaku kalau Power-up dicentang)')
+      + ck('redeem', 'Soal penebusan (ulang 1 soal yang salah di akhir)') + ck('pw', 'Power-up &amp; item (saklar utama: kalau tidak dicentang, SEMUA item mati, termasuk dari Tas)') + ck('tas', 'Murid boleh memakai item dari 🎒 Tas (dibeli di toko; hanya berlaku kalau Power-up dicentang)') + ck('zona', '🍄 Item sesuai peringkat <i>(rahasia, murid tidak diberi tahu)</i>: yang tertinggal diam-diam lebih sering dapat power-up, Perisai &amp; Cermin; yang unggul lebih jarang dapat item serangan. Item yang dimatikan tetap tidak keluar.')
       + '<div class="kz-batas" style="grid-column:1/-1;margin-top:6px"><div class="ar-lab">🎯 Batas pemakaian item per murid: berapa kali boleh dipakai dalam 1 kuis</div>'
       + '<table style="border-collapse:collapse;width:100%;table-layout:fixed"><tr><th style="width:36%"></th><th style="text-align:left;padding:4px 6px;white-space:normal;vertical-align:middle">🎁 Dari kuis (power-up)</th><th style="text-align:left;padding:4px 6px;white-space:normal;vertical-align:middle">🎒 Dari Tas</th></tr>'
       + '<tr><td style="padding:4px 6px;white-space:normal;vertical-align:middle">🍱 Makanan<br><small class="ar-muted">🧁 Cupcake, 🍞 Roti, 🍱 Bento</small></td><td style="padding:4px 6px;white-space:normal;vertical-align:middle">' + sel('kzMkK', [[-1, 'bebas'], [0, 'dilarang'], [1, '1×'], [2, '2×'], [3, '3×'], [4, '4×'], [5, '5×'], [10, '10×']], bts.mkK).replace('<select ', '<select style="width:100%;min-width:0;padding-left:8px;padding-right:4px" ') + '</td><td style="padding:4px 6px;white-space:normal;vertical-align:middle">' + sel('kzMkT', [[-1, 'bebas'], [0, 'dilarang'], [1, '1×'], [2, '2×'], [3, '3×'], [4, '4×'], [5, '5×'], [10, '10×']], bts.mkT).replace('<select ', '<select style="width:100%;min-width:0;padding-left:8px;padding-right:4px" ') + '</td></tr>'
@@ -10824,7 +10824,31 @@ function kzBolehDapat() {
     return !(nyerang && k === 'shd') && !(tahan && KZ_SERANG.indexOf(k) >= 0);
   });
 }
-function kzPickW(L) { var bb = kzCfg().bobot, t = 0; L.forEach(function (k) { t += +bb[k]; }); var x = Math.random() * t; for (var i = 0; i < L.length; i++) { x -= +bb[L[i]]; if (x < 0) return L[i]; } return L[L.length - 1]; }
+// 🍄 Item sesuai peringkat (16 Des 2026) — RAHASIA: jangan tampilkan apa pun soal ini di layar murid
+function kzZona() {
+  if (!kzCfg().zona || !KZ.P) return 0;
+  var S = [], my;
+  if (kzTeam()) {
+    var ada = {}; kzPlayers().forEach(function (p) { ada[p.team] = 1; });
+    for (var i = 0; i < (+kzCfg().teams || 2); i++) if (ada[i]) S.push(kzSkorTim(i));
+    my = kzSkorTim(kzTimOf(KZ.me));
+  } else {
+    my = KZ.P.score;
+    S = kzPlayers().map(function (x) { return x.key === KZ.me ? my : x.score; });
+  }
+  S.sort(function (a, b) { return b - a; });
+  var N = S.length; if (N < 2) return 0;
+  var z = Math.max(1, Math.floor(N / 3));
+  if (my < S[N - z - 1]) return -1; // zona bawah (tertinggal betul-betul, bukan seri)
+  if (my > S[z]) return 1;          // zona atas
+  return 0;
+}
+function kzZonaKali(k, zn) {
+  if (zn < 0) return k === 'shd' || k === 'mir' ? 3 : KZ_SERANG.indexOf(k) >= 0 ? 2 : 1;
+  if (zn > 0) return KZ_SERANG.indexOf(k) >= 0 ? .5 : 1;
+  return 1;
+}
+function kzPickW(L, zn) { var bb = kzCfg().bobot, t = 0, w = function (k) { return +bb[k] * kzZonaKali(k, zn || 0); }; L.forEach(function (k) { t += w(k); }); var x = Math.random() * t; for (var i = 0; i < L.length; i++) { x -= w(L[i]); if (x < 0) return L[i]; } return L[L.length - 1]; }
 function kzCatat(q, ok, ms, pick) {
   var P = KZ.P, n = kzQs().length, c = KZ.cur; P.qo = null;
   var acts = c.acts, mult = 1, note = [], foods = c.foods, bom = null;
@@ -10867,7 +10891,8 @@ function kzCatat(q, ok, ms, pick) {
   if (P.mir > 0) { P.mir--; if (!P.mir) note.push('🪞 Cermin pecah'); }
   if (c.skip) note.push('Dilewati');
   P.score += pts; P.ans.push({ id: q.__qi, ok: ok, pts: pts, pick: pick });
-  if (ok && kzOn('pw') && Math.random() < (KZ_FQ[kzCfg().freq] || .5)) { var bd = kzBolehDapat(); if (bd.length) { got = kzPickW(bd); P.pws.push(got); } }
+  var zn = ok && kzOn('pw') ? kzZona() : 0; // 🍄 rahasia
+  if (ok && kzOn('pw') && Math.random() < Math.min(1, (KZ_FQ[kzCfg().freq] || .5) * (zn < 0 ? 1.5 : 1))) { var bd = kzBolehDapat(); if (bd.length) { got = kzPickW(bd, zn); P.pws.push(got); } }
   P.idx++;
   if (P.idx >= n) {
     var w = P.ans.filter(function (a) { return !a.ok; });
