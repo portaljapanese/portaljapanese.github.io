@@ -10766,7 +10766,8 @@ function kzLapSerang() {
   return { A: urut(A), V: urut(V), nm: nm };
 }
 function kzLapSerangHTML() {
-  var L = kzLapSerang(); if (!L.A.length) return '';
+  var L = kzLapSerang();
+  if (!L.A.length) return '<details class="ar-card ar-dtc"' + (KZ.lsOpen ? ' open' : '') + ' ontoggle="KZ.lsOpen=this.open"><summary><h3>📋 Laporan serangan <small>belum ada serangan · hanya Sensei yang melihat</small></h3></summary><p class="ar-muted" style="margin:6px 0">Belum ada serangan yang tercatat di kuis ini. Yang dicatat: Serang, Bom, Magnet, Kunci Item, Colong ke murid (serangan ke bot tidak dicatat). Murid yang membuka portal sebelum fitur ini ada perlu memuat ulang halaman supaya serangannya tercatat.</p></details>';
   var tim = function (k) { return kzTeam() && KZ.M[k] ? ' <small class="ar-muted">· ' + esc(kzTN(kzTimOf(k))) + '</small>' : ''; };
   var daftar = function (o, f) { return Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }).map(function (k) { return esc(L.nm(k)) + ' ' + o[k] + '×'; }).join(', '); };
   var pen = L.A.map(function (a) {
@@ -11347,7 +11348,7 @@ function kzVHost() {
       + '<p class="ar-muted" style="margin:10px 0 0">Kiriman Sensei tidak terikat aturan acak. Item yang diatur wajib langsung muncul sebagai pop-up di layar murid.' + (KZ.spLog ? '<br>Terakhir: <b>' + esc(KZ.spLog) + '</b>' : '') + '</p></details>';
   }
   h += '<div class="ar-card"><h3 style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' + (tes ? 'Nilai murid' : 'Peringkat') + (L.length ? '<button type="button" class="btn alt" data-salin="1" style="font-size:13px;padding:6px 12px">📋 Salin nilai (%)</button>' : '') + '<button type="button" class="btn alt" data-budi="1" style="font-size:13px;padding:6px 12px">👀 Ikut main (tampilan murid)</button></h3><div id="kzSalinBox"></div>' + (L.length ? kzLbHTML() : '<p class="ar-muted">Belum ada peserta.</p>') + '</div>';
-  if (!tes) h += kzLapSerangHTML(); // 📋 laporan serangan (Sensei)
+  h += kzLapSerangHTML(); // 📋 laporan serangan (Sensei), selalu tampil
   var qs = kzQs(), stat = qs.map(function (q, qi) { var s = { n: 0, ok: 0, pk: {}, kosong: 0 }; L.forEach(function (p) { var a = p.ans[qi]; if (!a) return; s.n++; if (a.o) s.ok++; if (a.pk === null || a.pk === undefined) s.kosong++; else s.pk[a.pk] = (s.pk[a.pk] || 0) + 1; }); return s; });
   var urut = qs.map(function (q, i) { return i; }).sort(function (a, b) { var x = stat[a], y = stat[b]; return (x.n ? x.ok / x.n : 2) - (y.n ? y.ok / y.n : 2); });
   h += '<div class="ar-card"><h3>Akurasi per soal <span class="ar-muted">(tersulit di atas)</span></h3>' + urut.map(function (i) {
