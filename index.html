@@ -10848,7 +10848,8 @@ function kzZonaKali(k, zn) {
   if (zn > 0) return KZ_SERANG.indexOf(k) >= 0 ? .5 : 1;
   return 1;
 }
-function kzPickW(L, zn) { var bb = kzCfg().bobot, t = 0, w = function (k) { return +bb[k] * kzZonaKali(k, zn || 0); }; L.forEach(function (k) { t += w(k); }); var x = Math.random() * t; for (var i = 0; i < L.length; i++) { x -= w(L[i]); if (x < 0) return L[i]; } return L[L.length - 1]; }
+// zona atas: Cermin maks 10% dari item yang bisa keluar (16 Des 2026, permintaan guru: Cermin terlalu kuat untuk yang unggul)
+function kzPickW(L, zn) { var bb = kzCfg().bobot, W = L.map(function (k) { return +bb[k] * kzZonaKali(k, zn || 0); }), t = 0, im = L.indexOf('mir'); if (zn > 0 && im >= 0) { var lain = 0; W.forEach(function (w, i) { if (i !== im) lain += w; }); if (lain > 0) W[im] = Math.min(W[im], lain / 9); } W.forEach(function (w) { t += w; }); var x = Math.random() * t; for (var i = 0; i < L.length; i++) { x -= W[i]; if (x < 0) return L[i]; } return L[L.length - 1]; }
 function kzCatat(q, ok, ms, pick) {
   var P = KZ.P, n = kzQs().length, c = KZ.cur; P.qo = null;
   var acts = c.acts, mult = 1, note = [], foods = c.foods, bom = null;
