@@ -10890,8 +10890,8 @@ function kzCatat(q, ok, ms, pick) {
   if (P.lock > 0) P.lock--;
   if (P.mir > 0) { P.mir--; if (!P.mir) note.push('🪞 Cermin pecah'); }
   if (c.skip) note.push('Dilewati');
+  var zn = ok && kzOn('pw') ? kzZona() : 0; // 🍄 rahasia: posisi SEBELUM poin soal ini ditambahkan
   P.score += pts; P.ans.push({ id: q.__qi, ok: ok, pts: pts, pick: pick });
-  var zn = ok && kzOn('pw') ? kzZona() : 0; // 🍄 rahasia
   if (ok && kzOn('pw') && Math.random() < Math.min(1, (KZ_FQ[kzCfg().freq] || .5) * (zn < 0 ? 1.5 : 1))) { var bd = kzBolehDapat(); if (bd.length) { got = kzPickW(bd, zn); P.pws.push(got); } }
   P.idx++;
   if (P.idx >= n) {
