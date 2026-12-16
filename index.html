@@ -9712,7 +9712,7 @@ var KZ_PW = {
   mir: { i: '🪞', n: 'Cermin', d: 'Pasang: serangan berikutnya dipantulkan balik ke penyerangnya. Kalau dalam 3 soal tidak ada serangan, cermin pecah dan hangus.' },
   mag: { i: '🧲', n: 'Magnet', d: 'Pilih lawan: curi 200 poinnya. Kalau dia punya Perisai atau Cermin, kamu yang kehilangan 200.' },
   slow: { i: '🐌', n: 'Siput', d: 'Waktu soal semua lawan berjalan 1,5× lebih cepat selama 10 detik. Bonus kecepatanmu di soal ini hilang.' },
-  box: { i: '🎰', n: 'Kotak Misteri', d: 'Isinya acak: 70% berisi item lain, 30% zonk (−100 poin).' },
+  box: { i: '🎰', n: 'Kotak Misteri', d: 'Isinya acak: 60% item lain, 10% ⏪ Putar Waktu (item langka), 30% zonk (−100 poin).' },
   skip: { i: '⏭️', n: 'Lewati', d: 'Lewati soal ini tanpa merusak streak. Soal ini 0 poin dan dihitung salah.' },
   hint: { i: '💡', n: 'Petunjuk', d: 'Khusus soal isian: tampilkan huruf pertama jawaban. Poin soal ini tinggal 60%.' },
   lock: { i: '🔒', n: 'Kunci Item', d: 'Pilih lawan: dia tidak bisa memakai power-up selama 2 soal.' },
@@ -9721,6 +9721,8 @@ var KZ_PW = {
 };
 var KZ_PWK = Object.keys(KZ_PW);
 var KZ_SERANG = ['atk', 'gl', 'bt', 'bomb', 'mag', 'slow', 'lock', 'col', 'wh'], KZ_AKSI = KZ_SERANG.concat(['shd', 'mir', 'box']), KZ_TARGET = ['atk', 'bomb', 'mag', 'lock', 'col'];
+// ⏪ item langka (16 Des 2026): hanya dari 🎰 Kotak Misteri; sengaja TIDAK masuk KZ_PWK
+KZ_PW.tw = { i: '⏪', n: 'Putar Waktu', d: 'Item langka, hanya dari 🎰 Kotak Misteri. Mengembalikan semua poin yang hilang karena serangan lawan (Serang, Bom, Magnet) sejak awal kuis. Belum pernah kehilangan poin: +500.' }; KZ_AKSI.push('tw');
 // 🧤 Colong (20 Nov 2026): daftar power-up yang sedang dipegang pemain lain (dari hadir/<key>/pws)
 function kzPwsOf(key) { var h = KZ.M[key], a = h && h.pws; a = Array.isArray(a) ? a : (a ? Object.keys(a).map(function (k) { return a[k]; }) : []); return a.filter(function (k) { return !!KZ_PW[k]; }); }
 var KZ_FOOD = { cup: 150, roti: 300, bento: 600 };
@@ -9777,7 +9779,7 @@ function kzBobotAwal() { var o = {}; KZ_PWK.forEach(function (k) { o[k] = 5; });
 function kzWajibAwal() { var o = {}; KZ_SERANG.forEach(function (k) { o[k] = true; }); return o; }
 function kzCfgAwal() {
   var d = { mode: 'solo', n: 15, timer: 20, acakSoal: true, acakOpsi: true, jawab: true, lb: true, speed: true, streak: true,
-    pw: true, tas: true, zona: true, freq: 'normal', bobot: kzBobotAwal(), wajib: kzWajibAwal(), redeem: true, teams: 2, tnama: ['', '', '', ''], makan: -1, serang: -1, batas: null, efek: {}, tskor: 'avg', maxLanggar: 3, maks: {} };
+    pw: true, tas: true, zona: true, batasKena: 3, freq: 'normal', bobot: kzBobotAwal(), wajib: kzWajibAwal(), redeem: true, teams: 2, tnama: ['', '', '', ''], makan: -1, serang: -1, batas: null, efek: {}, tskor: 'avg', maxLanggar: 3, maks: {} };
   try { var s = JSON.parse(load('kz_cfg') || 'null'); if (s) for (var k in d) if (s[k] !== undefined) d[k] = s[k]; } catch (e) {}
   KZ_PWK.forEach(function (k) { if (typeof d.bobot[k] !== 'number') d.bobot[k] = 5; if (d.wajib[k] === undefined) d.wajib[k] = false; });
   return d;
@@ -10033,6 +10035,7 @@ function kzForm(cfgPakai) {
       + '<table style="border-collapse:collapse;width:100%;table-layout:fixed"><tr><th style="width:36%"></th><th style="text-align:left;padding:4px 6px;white-space:normal;vertical-align:middle">🎁 Dari kuis (power-up)</th><th style="text-align:left;padding:4px 6px;white-space:normal;vertical-align:middle">🎒 Dari Tas</th></tr>'
       + '<tr><td style="padding:4px 6px;white-space:normal;vertical-align:middle">🍱 Makanan<br><small class="ar-muted">🧁 Cupcake, 🍞 Roti, 🍱 Bento</small></td><td style="padding:4px 6px;white-space:normal;vertical-align:middle">' + sel('kzMkK', [[-1, 'bebas'], [0, 'dilarang'], [1, '1×'], [2, '2×'], [3, '3×'], [4, '4×'], [5, '5×'], [10, '10×']], bts.mkK).replace('<select ', '<select style="width:100%;min-width:0;padding-left:8px;padding-right:4px" ') + '</td><td style="padding:4px 6px;white-space:normal;vertical-align:middle">' + sel('kzMkT', [[-1, 'bebas'], [0, 'dilarang'], [1, '1×'], [2, '2×'], [3, '3×'], [4, '4×'], [5, '5×'], [10, '10×']], bts.mkT).replace('<select ', '<select style="width:100%;min-width:0;padding-left:8px;padding-right:4px" ') + '</td></tr>'
       + '<tr><td style="padding:4px 6px;white-space:normal;vertical-align:middle">⚔️ Item serangan<br><small class="ar-muted">' + KZ_SERANG.map(function (k) { return KZ_PW[k] ? KZ_PW[k].i : ''; }).join('') + ' Serang, Bom, Magnet, dll.</small></td><td style="padding:4px 6px;white-space:normal;vertical-align:middle">' + sel('kzSrK', [[-1, 'bebas'], [0, 'dilarang'], [1, '1×'], [2, '2×'], [3, '3×'], [4, '4×'], [5, '5×'], [10, '10×']], bts.srK).replace('<select ', '<select style="width:100%;min-width:0;padding-left:8px;padding-right:4px" ') + '</td><td style="padding:4px 6px;white-space:normal;vertical-align:middle">' + sel('kzSrT', [[-1, 'bebas'], [0, 'dilarang'], [1, '1×'], [2, '2×'], [3, '3×'], [4, '4×'], [5, '5×'], [10, '10×']], bts.srT).replace('<select ', '<select style="width:100%;min-width:0;padding-left:8px;padding-right:4px" ') + '</td></tr></table></div>'
+      + '<label class="kz-ck" style="grid-column:1/-1;margin-top:6px"><span style="display:block;min-width:0">🎁 <b>Hadiah kalau sering diserang</b>: tiap kena serangan ' + sel('kzBk', [[0, 'mati'], [2, '2×'], [3, '3×'], [4, '4×'], [5, '5×'], [7, '7×'], [10, '10×']], c.batasKena === undefined ? 3 : c.batasKena) + ' murid dapat 1 item acak: 🎲 Taruhan Ganda, 🛡️ Perisai, atau 🎰 Kotak Misteri (berlaku untuk semua murid)</span></label>'
       + '<p class="ar-muted" style="grid-column:1/-1;margin:2px 0 0">ℹ️ Item <b>dari kuis</b> = didapat acak saat menjawab benar, hangus kalau tidak dipakai sampai kuis selesai. Item <b>dari 🎒 Tas</b> = dibeli murid di toko, hanya berkurang kalau dipakai. Mau tanpa item sama sekali: hilangkan centang Power-up.</p>'
       + '</span></div></div></details>'
       + '<details class="ar-dt"><summary>🤖 Bot <small>bot uji coba &amp; bot karakter</small></summary><div class="ar-dtb"><div class="kz-set"><label>Jumlah bot <input class="ar-in" id="kzBotN" type="number" min="0" max="40" value="0" style="width:80px"></label><label>Level bot ' + sel('kzBotLv', [[1, 'Mudah'], [2, 'Sedang'], [3, 'Sulit']], 2) + '</label></div>'
@@ -10116,6 +10119,7 @@ function kzBacaForm(mode) {
     var gab = function (a, b) { return a < 0 || b < 0 ? -1 : a + b; }; // untuk portal lama yang belum kenal c.batas
     c.makan = gab(c.batas.mkK, c.batas.mkT); c.serang = gab(c.batas.srK, c.batas.srT);
   }
+  if (g('kzBk')) c.batasKena = +g('kzBk').value; // 🎁 hadiah kalau sering diserang
   c.botN = g('kzBotN') ? Math.max(0, Math.min(40, Math.round(+g('kzBotN').value || 0))) : 0; c.botLv = g('kzBotLv') ? +g('kzBotLv').value || 2 : 2; c.uji = c.botN > 0;
   c.botK = arBotKarPeserta('kzBotK').map(function (b) { return { id: b.u.replace(/^~bot_/, ''), nama: b.nama, av: b.av, lv: b.lv }; });
   c.efek = {}; p.querySelectorAll('input[data-ef]').forEach(function (i) { if (i.value !== '' && +i.value >= 0) c.efek[i.dataset.ef] = Math.min(100000, Math.round(+i.value)); });
@@ -10559,7 +10563,7 @@ function kzMurid(code, key, h) {
   try { KZ.seen = JSON.parse(sessionStorage.getItem('kz_seen_' + code) || '{}'); } catch (e) { KZ.seen = {}; }
   KZ.P = { score: +h.score || 0, ok: +h.ok || 0, idx: +h.n || 0, streak: +h.streak || 0, done: !!h.done, viol: +h.viol || 0, auto: !!h.auto,
     shield: +h.shield || 0, pws: kzArr(h.pws), order: h.order ? kzArr(h.order) : null, redQ: h.redQ === undefined || h.redQ === null ? null : +h.redQ,
-    redDone: !!h.redDone, hangus: +h.hangus || 0, pp: +h.pp || 0, bomb: h.bomb || null, mir: +h.mir || 0, lock: +h.lock || 0, ans: [], acts: [], foods: [], mod: null,
+    redDone: !!h.redDone, hangus: +h.hangus || 0, pp: +h.pp || 0, bomb: h.bomb || null, mir: +h.mir || 0, lock: +h.lock || 0, kena: +h.kena || 0, rugi: +h.rugi || 0, ans: [], acts: [], foods: [], mod: null,
     pk: h.pk || {}, dc: +h.dc || 0, kunci: h.kunci === true, qo: (h.qo === undefined || h.qo === null) ? null : +h.qo };
   var A = h.ans || {};
   if (KZ.P.order) KZ.P.order.forEach(function (qi) { var a = A[qi]; if (a) KZ.P.ans.push({ id: qi, ok: !!a.o, pts: +a.s || 0, pick: a.pk === undefined ? null : a.pk, red: !!a.r, pick2: a.pk2 === undefined ? null : a.pk2 }); });
@@ -10630,7 +10634,7 @@ function kzSimpanSaya(extra) {
   var P = KZ.P; if (!P || KZ.stale) return;
   if (P.done && !KZ.jjSel) { KZ.jjSel = 1; kzJj('selesai', null, { sk: Math.round(P.score || 0), ok: P.ok, auto: P.auto ? 1 : 0 }); }
   var d = { score: P.score, ok: P.ok, n: P.idx, streak: P.streak, done: P.done, viol: P.viol, auto: P.auto, shield: P.shield, pws: P.pws,
-    redQ: P.redQ, redDone: P.redDone, hangus: P.hangus, pp: P.pp, bomb: P.bomb, mir: P.mir, lock: P.lock, av: AR.av || null };
+    redQ: P.redQ, redDone: P.redDone, hangus: P.hangus, pp: P.pp, bomb: P.bomb, mir: P.mir, lock: P.lock, kena: P.kena || 0, rugi: P.rugi || 0, av: AR.av || null };
   if (P.order) d.order = P.order;
   d.pk = P.pk || {}; d.qo = (P.qo === undefined || P.qo === null) ? null : P.qo;
   if (extra) for (var k in extra) d[k] = extra[k];
@@ -10713,6 +10717,9 @@ function kzKena(dari, e) {
     if (c && !c.res) kzRender(); return;
   }
   var pre = e.pantul ? 'Pantulan cermin: ' : '';
+  // 🎁 hitung serangan bersasaran yang benar-benar kena (bukan pantulan cermin) — 16 Des 2026
+  var s0 = P.score, kenaHit = !e.pantul && KZ_TARGET.indexOf(e.k) >= 0;
+  if (kenaHit) { P.kena = (P.kena || 0) + 1; setTimeout(kzCekKena, 1500); }
   kzPenyerang(dari, e.k, nm, e.pantul ? '🪞 おかえし！😏' : '');
   if (e.k === 'atk' || e.k === 'bomb') {
     var n = e.k === 'atk' ? kzEf('atk') : kzEf('bomb'); P.score = Math.max(0, P.score - n);
@@ -10730,6 +10737,14 @@ function kzKena(dari, e) {
   else if (e.k === 'bt') kzTawuran(nm);
   else if (e.k === 'slow') kzSiput(nm);
   else if (e.k === 'wh') kzPeluit(nm);
+  if (kenaHit && P.score < s0) { P.rugi = (P.rugi || 0) + (s0 - P.score); kzSimpanSaya(); }
+}
+function kzCekKena() {
+  var P = KZ.P, X = +kzCfg().batasKena || 0; if (!P || P.done || !X || !kzOn('pw') || !P.kena || P.kena % X) return;
+  var bb = kzCfg().bobot || {}, L = ['dj', 'shd', 'box'].filter(function (k) { return +bb[k] > 0; }); if (!L.length) L = ['dj', 'shd', 'box'];
+  var it = kzPick(L); P.pws.push(it);
+  kzBanner('🎁', 'Sudah diserang ' + P.kena + '×! Dapat ' + KZ_PW[it].i + ' ' + KZ_PW[it].n); kzConfetti(16); kzSimpanSaya();
+  if (KZ.cur && !KZ.cur.res) kzRender(); kzPopCek();
 }
 function kzUpdSkor() { var e = document.getElementById('kzSc'); if (e && KZ.P) e.textContent = kzF(KZ.P.score); }
 
@@ -11033,7 +11048,7 @@ function kzPopRender() {
       }).join('') + '</div>';
     }
   }
-  var lbl = { atk: 'Serang!', gl: 'Kirim Glitch!', bt: 'Lepaskan bocah!', shd: kzSeranganAktif() ? 'Hentikan serangan' : 'Pasang perisai', bomb: 'Pasang bom!', cup: 'Makan sekarang', roti: 'Makan sekarang', bento: 'Makan sekarang', mir: 'Pasang cermin', mag: 'Curi poin!', slow: 'Kirim siput!', box: 'Buka kotak!', skip: 'Lewati soal ini', hint: 'Lihat petunjuk', lock: 'Kunci item!', col: 'Colong!', wh: 'Tiup peluit!' }[pp.id] || 'Pakai sekarang';
+  var lbl = { atk: 'Serang!', gl: 'Kirim Glitch!', bt: 'Lepaskan bocah!', shd: kzSeranganAktif() ? 'Hentikan serangan' : 'Pasang perisai', bomb: 'Pasang bom!', cup: 'Makan sekarang', roti: 'Makan sekarang', bento: 'Makan sekarang', mir: 'Pasang cermin', mag: 'Curi poin!', slow: 'Kirim siput!', box: 'Buka kotak!', skip: 'Lewati soal ini', hint: 'Lihat petunjuk', lock: 'Kunci item!', col: 'Colong!', wh: 'Tiup peluit!', tw: 'Putar waktu!' }[pp.id] || 'Pakai sekarang';
   if (pp.src) lbl += ' (dari Tas)';
   h += '<button class="btn kz-pb" type="button" id="kzPopGo">' + lbl + '</button>' + (pp.wajib ? '<p class="kz-mute kz-pnote">Item ini wajib dipakai sekarang.</p>' : '<button class="btn alt kz-pb" type="button" id="kzPopNo">Batal</button>') + '</div>';
   var el = document.getElementById('kzpop'); el.innerHTML = h; el.hidden = false;
@@ -11070,8 +11085,11 @@ function kzPopPakai() {
   }
   else if (id === 'shd') { if (kzHentikan()) kzBanner('🛡️', 'Serangan dihentikan'); else { P.shield = Math.min(3, P.shield + 1); kzBanner('🛡️', P.shield > 1 ? 'Perisai ×' + P.shield : 'Perisai terpasang'); } }
   else if (id === 'mir') { P.mir = 3; kzBanner('🪞', 'Cermin terpasang (3 soal)'); }
+  else if (id === 'tw') { var tv = (P.rugi || 0) > 0 ? P.rugi : 500; kzBanner('⏪', ((P.rugi || 0) > 0 ? 'Waktu diputar balik: semua poin yang hilang kembali, +' : 'Putar Waktu: +') + kzF(tv) + ' poin'); P.score += tv; P.rugi = 0; kzConfetti(40); kzUpdSkor(); }
   else if (id === 'box') {
-    if (Math.random() < .7) {
+    var rb = Math.random();
+    if (rb < .1) { P.pws.push('tw'); kzBanner('🎰', 'Isinya: ⏪ Putar Waktu! (item langka)'); kzConfetti(30); }
+    else if (rb < .7) {
       var bb = kzCfg().bobot || {}, pool = KZ_PWK.filter(function (x) { return x !== 'box' && +bb[x] > 0; });
       if (!pool.length) pool = KZ_PWK.filter(function (x) { return x !== 'box'; });
       var it = kzPick(pool); P.pws.push(it); kzBanner('🎰', 'Isinya: ' + KZ_PW[it].i + ' ' + KZ_PW[it].n); kzConfetti(12);
