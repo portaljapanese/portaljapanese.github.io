@@ -10719,7 +10719,7 @@ function kzKena(dari, e) {
   var pre = e.pantul ? 'Pantulan cermin: ' : '';
   // 🎁 hitung serangan bersasaran yang benar-benar kena (bukan pantulan cermin) — 16 Des 2026
   var s0 = P.score, kenaHit = !e.pantul && KZ_TARGET.indexOf(e.k) >= 0;
-  if (kenaHit) { P.kena = (P.kena || 0) + 1; setTimeout(kzCekKena, 1500); }
+  if (kenaHit) { P.kena = (P.kena || 0) + 1; var nk = P.kena; setTimeout(function () { kzCekKena(nk); }, 1500); } // nk: hitungan SAAT kena (cegah hadiah dobel)
   kzPenyerang(dari, e.k, nm, e.pantul ? '🪞 おかえし！😏' : '');
   if (e.k === 'atk' || e.k === 'bomb') {
     var n = e.k === 'atk' ? kzEf('atk') : kzEf('bomb'); P.score = Math.max(0, P.score - n);
@@ -10739,11 +10739,11 @@ function kzKena(dari, e) {
   else if (e.k === 'wh') kzPeluit(nm);
   if (kenaHit && P.score < s0) { P.rugi = (P.rugi || 0) + (s0 - P.score); kzSimpanSaya(); }
 }
-function kzCekKena() {
-  var P = KZ.P, X = +kzCfg().batasKena || 0; if (!P || P.done || !X || !kzOn('pw') || !P.kena || P.kena % X) return;
+function kzCekKena(n) {
+  var P = KZ.P, X = +kzCfg().batasKena || 0; n = n || (P && P.kena) || 0; if (!P || P.done || !X || !kzOn('pw') || !n || n % X) return;
   var bb = kzCfg().bobot || {}, L = ['dj', 'shd', 'box'].filter(function (k) { return +bb[k] > 0; }); if (!L.length) L = ['dj', 'shd', 'box'];
   var it = kzPick(L); P.pws.push(it);
-  kzBanner('🎁', 'Sudah diserang ' + P.kena + '×! Dapat ' + KZ_PW[it].i + ' ' + KZ_PW[it].n); kzConfetti(16); kzSimpanSaya();
+  kzBanner('🎁', 'Sudah diserang ' + n + '×! Dapat ' + KZ_PW[it].i + ' ' + KZ_PW[it].n); kzConfetti(16); kzSimpanSaya();
   if (KZ.cur && !KZ.cur.res) kzRender(); kzPopCek();
 }
 function kzUpdSkor() { var e = document.getElementById('kzSc'); if (e && KZ.P) e.textContent = kzF(KZ.P.score); }
