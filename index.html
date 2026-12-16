@@ -10428,7 +10428,7 @@ function kzDengarHadir() {
     if (!KZ.host && s.key === KZ.me && v && (v.sid || v.rst) && KZ.sid && v.sid !== KZ.sid && !KZ.stale) { KZ.stale = true; kzHentikan(); KZ.cur = null; kzPopTutup(); arPanel().innerHTML = v.rst ? kzJjResetHTML() : '<div class="kz"><div class="ar-card"><h3>Kuis dibuka di tempat lain</h3><p class="ar-muted">Kuis ini sedang kamu kerjakan di tab atau perangkat lain, jadi halaman ini dihentikan. Lanjutkan di sana.</p></div></div>'; return; }
     if (KZ.stale) return;
     if (!KZ.host && s.key === KZ.me && KZ.P && KZ.P.kunci && v && v.kunci === false) kzBukaKunci();
-    kzMasukData(s.key); if (KZ.host) kzHostCek(); kzRenderNanti(); };
+    kzMasukData(s.key); if (KZ.host) { kzHostCek(); kzSerangBaru(s.key, v); } kzRenderNanti(); };
   kzOnRef(r, 'child_added', up); kzOnRef(r, 'child_changed', up);
   kzOnRef(r, 'child_removed', function (s) { delete KZ.M[s.key]; kzRenderNanti(); });
   // host baru boleh cek "semua selesai" / simpan hasil setelah SEMUA data murid termuat
@@ -10676,7 +10676,7 @@ function kzMasukData(key) {
 }
 // tampilkan si penyerang di layar murid yang diserang: avatar meluncur dari kiri, gaya melempar + ekspresi lewat balon kata (19 Nov 2026)
 var KZ_EJEK = { atk: 'えいっ！くらえ！😏', bomb: 'ばくだん、いくよ〜 😈', mag: 'ポイント、もらうね〜 😏', gl: 'へへっ、がめん めちゃくちゃ 😜', bt: 'いけーっ！😆', slow: 'ゆっくり ゆっくり〜 😏', lock: 'アイテム、ロック！😎', col: 'それ、もらうね〜 🤭', wh: 'ピーッ！ストップ！😝' };
-function kzPenyerang(dari, k, nm, teks) {
+function kzPenyerang(dari, k, nm, teks, pos) {
   try {
     var pl = (typeof kzPlayers === 'function' ? kzPlayers() : []).filter(function (x) { return x.key === dari; })[0], av = pl ? pl.av : null;
     var old = document.getElementById('kzAtkr'); if (old) old.remove();
@@ -10684,6 +10684,7 @@ function kzPenyerang(dari, k, nm, teks) {
     var lempar = ['atk', 'bomb', 'mag', 'lock', 'col'].indexOf(k) >= 0;
     d.innerHTML = '<div class="kz-atkb">' + esc(teks || KZ_EJEK[k] || 'へへっ 😏') + '</div><svg class="kz-atkc" viewBox="-10 -50 220 300" aria-hidden="true"></svg><div class="kz-atkn">' + esc(nm) + '</div>' + (lempar && !/tangkis|mantul|ふせがれ|はねかえ/.test(teks || '') ? '<span class="kz-atki">' + (KZ_PW[k] ? KZ_PW[k].i : '💥') + '</span>' : '');
     document.body.appendChild(d);
+    if (pos) { d.style.left = pos.x + 'px'; d.style.top = pos.y + 'px'; d.style.bottom = 'auto'; } // 👁 intip Sensei
     var s = arNorm(av || null), c = arMk(s), svg = d.querySelector('.kz-atkc');
     setTimeout(function () { if (lempar) arAttack(c, 'lempar', 0); else arPlay(c, 'jab'); }, 380);
     var tick = function (t) { if (!d.isConnected) return; svg.innerHTML = arChar(s, arPose(c, t), t); requestAnimationFrame(tick); };
@@ -10782,6 +10783,67 @@ function kzLapSerangHTML() {
     + '<p class="ar-muted" style="margin:6px 0">Hanya serangan yang diarahkan ke satu orang (Serang, Bom, Magnet, Kunci Item, Colong). 🚩 = minimal 5 serangan dan ≥70% ke peringkat di bawahnya' + (kzTeam() ? ' (peringkat tim)' : '') + '.</p>'
     + '<h4 style="margin:10px 0 4px">⚔️ Penyerang terbanyak</h4><ul style="margin:0;padding-left:18px">' + pen + '</ul>'
     + '<h4 style="margin:12px 0 4px">🎯 Paling sering diserang</h4><ul style="margin:0;padding-left:18px">' + kor + '</ul></details>';
+}
+// 🏹 Serangan live di layar Sensei (16 Des 2026)
+function kzPanahOn() { if (KZ.panah === undefined) KZ.panah = load('kz_panah') !== '0'; return KZ.panah; }
+function kzSerangBaru(vk, v) {
+  if (!KZ.host || !v) return;
+  var j = v.jj || {}, seen = KZ.sSeen = KZ.sSeen || {}, awal = !(KZ.sInit = KZ.sInit || {})[vk]; KZ.sInit[vk] = 1;
+  Object.keys(j).forEach(function (id) {
+    var ev = j[id], k = vk + '/' + id; if (seen[k] || !ev || ev.e !== 'serang' || !ev.x) return; seen[k] = 1;
+    if (awal || arNow() - (+ev.t || 0) > 20000) return; // catatan lama: tidak diputar ulang
+    kzSerangTampil(vk, ev.x);
+  });
+}
+function kzSerangTampil(vk, x) {
+  var nmA = (KZ.M[x.d] && (KZ.M[x.d].nama || KZ.M[x.d].u)) || x.dn || '?', nmV = (KZ.M[vk] && (KZ.M[vk].nama || KZ.M[vk].u)) || vk;
+  (KZ.sFeed = KZ.sFeed || []).unshift({ a: nmA, v: nmV, k: x.k, h: x.h, n: +x.v || 0 }); KZ.sFeed.length = Math.min(KZ.sFeed.length, 5);
+  if (KZ.intip === vk) { var ib = document.getElementById('kzIntip'); if (ib) { var r = ib.getBoundingClientRect(); kzPenyerang(x.d, x.k, nmA, x.h === 'pantul' ? '😱 えっ、はねかえった？！' : x.h === 'tangkis' ? '😤 ちぇっ、ふせがれた！' : '', { x: Math.max(6, r.left + 8), y: Math.max(6, Math.min(innerHeight - 230, r.top + 40)) }); } }
+  if (kzPanahOn()) setTimeout(function () { kzPanah(x.d, vk, x); }, 60);
+  kzRenderNanti();
+}
+function kzPanah(ka, kv, x) {
+  try {
+    var row = function (k) { var L = document.querySelectorAll('.kz-lb li[data-fk]'); for (var i = 0; i < L.length; i++) if (L[i].getAttribute('data-fk') === 'p' + k) return L[i]; return null; };
+    var ea = row(ka), ev = row(kv), fx = document.getElementById('kzfx'); if (!ea || !ev || !fx) return;
+    var ra = ea.getBoundingClientRect(), rv = ev.getBoundingClientRect(), vis = function (r) { return r.bottom > 0 && r.top < innerHeight; };
+    if (!vis(ra) || !vis(rv)) return;
+    var W = innerWidth, xa = Math.min(ra.right - 24, W - 30), xv = Math.min(rv.right - 24, W - 30), ya = ra.top + ra.height / 2, yv = rv.top + rv.height / 2;
+    var bx = Math.min(W - 8, Math.max(xa, xv) + 30 + Math.min(120, Math.abs(yv - ya) / 3));
+    var warna = { kena: '#e5484d', tangkis: '#3b82f6', pantul: '#8b5cf6' }[x.h] || '#e5484d', NS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'kz-panah'); svg.setAttribute('width', W); svg.setAttribute('height', innerHeight);
+    svg.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;overflow:visible;transition:opacity .5s';
+    var mk = function (tag, at) { var e = document.createElementNS(NS, tag); for (var a in at) e.setAttribute(a, at[a]); svg.appendChild(e); return e; };
+    var jalur = function (x1, y1, x2, y2, putus) {
+      var p = mk('path', { d: 'M' + x1 + ',' + y1 + ' C' + bx + ',' + y1 + ' ' + bx + ',' + y2 + ' ' + x2 + ',' + y2, fill: 'none', stroke: warna, 'stroke-width': 3.5, 'stroke-linecap': 'round', opacity: .9 });
+      var L = p.getTotalLength(); p.style.strokeDasharray = putus ? '7 6' : L; p.style.strokeDashoffset = putus ? 0 : L;
+      if (!putus) { p.getBoundingClientRect(); p.style.transition = 'stroke-dashoffset .6s ease-out'; p.style.strokeDashoffset = 0; }
+      mk('path', { d: 'M' + x2 + ',' + y2 + ' l12,-7 l0,14 z', fill: warna }); // kepala panah (datang dari kanan)
+      return p;
+    };
+    var terbang = function (p, ikon, ms, done) {
+      var t = mk('text', { 'font-size': 22, 'text-anchor': 'middle', 'dominant-baseline': 'central' }); t.textContent = ikon;
+      var L = p.getTotalLength(), t0 = performance.now();
+      var f = function (now) { var u = Math.min(1, (now - t0) / ms), pt = p.getPointAtLength(L * u); t.setAttribute('x', pt.x); t.setAttribute('y', pt.y); if (u < 1) requestAnimationFrame(f); else { t.remove(); if (done) done(); } };
+      requestAnimationFrame(f);
+    };
+    var cap = function (xx, yy, teks) { var t = mk('text', { x: xx - 16, y: yy - 14, 'font-size': 18, 'font-weight': 800, fill: warna, 'text-anchor': 'end', stroke: '#fff', 'stroke-width': 4, 'paint-order': 'stroke' }); t.textContent = teks; return t; };
+    fx.appendChild(svg);
+    var ikon = KZ_PW[x.k] ? KZ_PW[x.k].i : '⚔️';
+    var p1 = jalur(xa, ya, xv, yv, false);
+    terbang(p1, ikon, 750, function () {
+      if (x.h === 'kena') cap(xv, yv, '💥' + (+x.v ? ' −' + kzF(+x.v) : ''));
+      else if (x.h === 'tangkis') cap(xv, yv, '🛡️ ditangkis');
+      else { cap(xv, yv, '🪞 dipantul'); var p2 = jalur(xv, yv + 6, xa, ya + 6, true); terbang(p2, ikon, 650, function () { cap(xa, ya, '💥'); }); }
+    });
+    setTimeout(function () { svg.style.opacity = 0; setTimeout(function () { svg.remove(); }, 600); }, x.h === 'pantul' ? 3600 : 3000);
+  } catch (er) { console.warn('panah', er); }
+}
+function kzFeedHTML() {
+  var F = KZ.sFeed || [];
+  var isi = F.length ? F.map(function (f) { return '<li style="margin:2px 0">' + (KZ_PW[f.k] ? KZ_PW[f.k].i : '⚔️') + ' <b>' + esc(f.a) + '</b> → <b>' + esc(f.v) + '</b> · ' + (f.h === 'kena' ? '<span style="color:#e5484d">kena' + (f.n ? ' −' + kzF(f.n) : '') + '</span>' : f.h === 'tangkis' ? '<span style="color:#3b82f6">ditangkis 🛡️</span>' : '<span style="color:#8b5cf6">dipantul 🪞</span>') + '</li>'; }).join('')
+    : '<li class="ar-muted" style="list-style:none;margin-left:-18px">Belum ada serangan sejak halaman ini dibuka.</li>';
+  return '<div style="margin-top:10px"><div class="ar-muted" style="font-weight:700;margin-bottom:2px">📡 Serangan terbaru <small>(hanya Sensei)</small></div><ul style="margin:0;padding-left:18px;font-size:.92rem">' + isi + '</ul></div>';
 }
 function kzCekKena(n) {
   var P = KZ.P, X = +kzCfg().batasKena || 0; n = n || (P && P.kena) || 0; if (!P || P.done || !X || !kzOn('pw') || !n || n % X) return;
@@ -11347,7 +11409,7 @@ function kzVHost() {
       + '<div class="kz-spg">' + KZ_PWK.map(function (k) { return '<button type="button" class="kz-pw" data-sp="' + k + '">' + KZ_PW[k].i + ' ' + KZ_PW[k].n + '</button>'; }).join('') + '</div>' + kzPanduanHTML()
       + '<p class="ar-muted" style="margin:10px 0 0">Kiriman Sensei tidak terikat aturan acak. Item yang diatur wajib langsung muncul sebagai pop-up di layar murid.' + (KZ.spLog ? '<br>Terakhir: <b>' + esc(KZ.spLog) + '</b>' : '') + '</p></details>';
   }
-  h += '<div class="ar-card"><h3 style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' + (tes ? 'Nilai murid' : 'Peringkat') + (L.length ? '<button type="button" class="btn alt" data-salin="1" style="font-size:13px;padding:6px 12px">📋 Salin nilai (%)</button>' : '') + '<button type="button" class="btn alt" data-budi="1" style="font-size:13px;padding:6px 12px">👀 Ikut main (tampilan murid)</button></h3><div id="kzSalinBox"></div>' + (L.length ? kzLbHTML() : '<p class="ar-muted">Belum ada peserta.</p>') + '</div>';
+  h += '<div class="ar-card"><h3 style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' + (tes ? 'Nilai murid' : 'Peringkat') + (L.length ? '<button type="button" class="btn alt" data-salin="1" style="font-size:13px;padding:6px 12px">📋 Salin nilai (%)</button>' : '') + (!tes && kzOn('pw') ? '<button type="button" class="btn alt" data-panah="1" aria-pressed="' + kzPanahOn() + '" style="font-size:13px;padding:6px 12px" title="Panah serangan live di papan peringkat (hanya Sensei)">🏹 Panah ' + (kzPanahOn() ? 'ON' : 'OFF') + '</button>' : '') + '<button type="button" class="btn alt" data-budi="1" style="font-size:13px;padding:6px 12px">👀 Ikut main (tampilan murid)</button></h3><div id="kzSalinBox"></div>' + (L.length ? kzLbHTML() : '<p class="ar-muted">Belum ada peserta.</p>') + (!tes && kzOn('pw') && m.st === 'main' ? kzFeedHTML() : '') + '</div>';
   h += kzLapSerangHTML(); // 📋 laporan serangan (Sensei), selalu tampil
   var qs = kzQs(), stat = qs.map(function (q, qi) { var s = { n: 0, ok: 0, pk: {}, kosong: 0 }; L.forEach(function (p) { var a = p.ans[qi]; if (!a) return; s.n++; if (a.o) s.ok++; if (a.pk === null || a.pk === undefined) s.kosong++; else s.pk[a.pk] = (s.pk[a.pk] || 0) + 1; }); return s; });
   var urut = qs.map(function (q, i) { return i; }).sort(function (a, b) { var x = stat[a], y = stat[b]; return (x.n ? x.ok / x.n : 2) - (y.n ? y.ok / y.n : 2); });
@@ -12335,6 +12397,7 @@ function kzSpuHTML(su) {
     .map(function (x) { return c(x.key, esc(x.nama) + (x.done ? ' (selesai)' : ''), su === x.key, x.done); }).join('');
 }
 function kzHostKlik2(t) {
+  if (t.dataset.panah !== undefined) { KZ.panah = !kzPanahOn(); store('kz_panah', KZ.panah ? '1' : '0'); kzRenderNanti(); return true; }
   if (t.dataset.spu !== undefined) { if (!t.disabled) { KZ.spU = t.dataset.spu; kzRenderNanti(); } return true; }
   if (t.dataset.paksa !== undefined && KZ.intip) {
     var pk = +t.dataset.paksa, pq = +t.dataset.pq, kp = KZ.intip;
