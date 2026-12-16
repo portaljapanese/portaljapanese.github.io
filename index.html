@@ -11298,9 +11298,9 @@ function kzVHost() {
   if (kzTeam()) h += '<div class="ar-card"><h3>Peringkat tim <span class="ar-muted">(' + (kzCfg().tskor === 'avg' ? 'rata-rata' : 'jumlah') + ')</span></h3>' + kzTimHTML() + '</div>';
   if (!selesai && kzOn('pw')) {
     var su = KZ.spU || '*';
-    h += '<details class="ar-card ar-dtc"' + (KZ.spOpen ? ' open' : '') + ' ontoggle="KZ.spOpen=this.open"><summary><h3>🎁 Kirim power-up ke peserta <small>klik untuk buka</small></h3></summary><label class="ar-muted">Penerima <select class="ar-in" id="kzSpU"><option value="*"' + (su === '*' ? ' selected' : '') + '>Semua yang masih bermain</option>'
-      + kzRanked().map(function (x) { return '<option value="' + esc(x.key) + '"' + (su === x.key ? ' selected' : '') + (x.done ? ' disabled' : '') + '>' + esc(x.nama) + (x.done ? ' (selesai)' : '') + '</option>'; }).join('')
-      + '</select></label><div class="kz-spg">' + KZ_PWK.map(function (k) { return '<button type="button" class="kz-pw" data-sp="' + k + '">' + KZ_PW[k].i + ' ' + KZ_PW[k].n + '</button>'; }).join('') + '</div>' + kzPanduanHTML()
+    if (su !== '*' && !kzPlayers().some(function (x) { return x.key === su && !x.done; })) su = KZ.spU = '*'; // penerima sudah selesai/keluar
+    h += '<details class="ar-card ar-dtc"' + (KZ.spOpen ? ' open' : '') + ' ontoggle="KZ.spOpen=this.open"><summary><h3>🎁 Kirim power-up ke peserta <small>klik untuk buka</small></h3></summary><div class="ar-muted" style="margin:4px 0 6px">Penerima <small>(urut abjad)</small></div><div class="kz-spu" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">' + kzSpuHTML(su) + '</div>'
+      + '<div class="kz-spg">' + KZ_PWK.map(function (k) { return '<button type="button" class="kz-pw" data-sp="' + k + '">' + KZ_PW[k].i + ' ' + KZ_PW[k].n + '</button>'; }).join('') + '</div>' + kzPanduanHTML()
       + '<p class="ar-muted" style="margin:10px 0 0">Kiriman Sensei tidak terikat aturan acak. Item yang diatur wajib langsung muncul sebagai pop-up di layar murid.' + (KZ.spLog ? '<br>Terakhir: <b>' + esc(KZ.spLog) + '</b>' : '') + '</p></details>';
   }
   h += '<div class="ar-card"><h3 style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' + (tes ? 'Nilai murid' : 'Peringkat') + (L.length ? '<button type="button" class="btn alt" data-salin="1" style="font-size:13px;padding:6px 12px">📋 Salin nilai (%)</button>' : '') + '<button type="button" class="btn alt" data-budi="1" style="font-size:13px;padding:6px 12px">👀 Ikut main (tampilan murid)</button></h3><div id="kzSalinBox"></div>' + (L.length ? kzLbHTML() : '<p class="ar-muted">Belum ada peserta.</p>') + '</div>';
@@ -12282,7 +12282,14 @@ function kzIntipAutoSet(on) {
 }
 function kzIntipScroll() { setTimeout(function () { var e = document.getElementById('kzIntip'); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30); }
 // tombol tambahan di ruang Sensei; true = sudah ditangani
+// 🎁 penerima kirim power-up: tombol nama urut abjad (16 Des 2026; dulu <select> yang tertutup sendiri saat layar digambar ulang)
+function kzSpuHTML(su) {
+  var c = function (key, nm, on, off) { return '<button type="button" class="kz-chip" data-spu="' + esc(key) + '" aria-pressed="' + on + '"' + (off ? ' disabled' : '') + ' style="' + (on ? 'background:var(--kz-acc);color:#fff;' : '') + (off ? 'opacity:.45;cursor:default;' : '') + '">' + (on ? '✓ ' : '') + nm + '</button>'; };
+  return c('*', 'Semua yang masih bermain', su === '*') + kzPlayers().slice().sort(function (a, b) { return String(a.nama || '').localeCompare(String(b.nama || ''), 'id'); })
+    .map(function (x) { return c(x.key, esc(x.nama) + (x.done ? ' (selesai)' : ''), su === x.key, x.done); }).join('');
+}
 function kzHostKlik2(t) {
+  if (t.dataset.spu !== undefined) { if (!t.disabled) { KZ.spU = t.dataset.spu; kzRenderNanti(); } return true; }
   if (t.dataset.paksa !== undefined && KZ.intip) {
     var pk = +t.dataset.paksa, pq = +t.dataset.pq, kp = KZ.intip;
     if (arIsBot(kp)) { if (KZ.bot && KZ.bot[kp]) KZ.bot[kp].paksa = { i: pk, q: pq }; }
