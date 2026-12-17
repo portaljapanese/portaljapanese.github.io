@@ -9771,7 +9771,7 @@ function kzD(k) {
 }
 var KZ_FQ = { jarang: .25, normal: .5, sering: .75, selalu: 1 };
 var KZ_MAXT = 2;
-var KZ_TEAMS = [{ n: 'Merah', v: '#d9463e' }, { n: 'Biru', v: '#2f6fdd' }, { n: 'Emas', v: '#d99a06' }, { n: 'Hijau', v: '#178a5c' }];
+var KZ_TEAMS = [{ n: 'Merah', v: '#d9463e' }, { n: 'Biru', v: '#2f6fdd' }, { n: 'Emas', v: '#d99a06' }, { n: 'Hijau', v: '#178a5c' }, { n: 'Ungu', v: '#7d4ad8' }, { n: 'Toska', v: '#0f9fb0' }];
 var KZ_KANA = ['ア', 'イ', 'ウ', 'エ', 'オ'];
 var KZ = {};
 
@@ -9779,7 +9779,7 @@ function kzBobotAwal() { var o = {}; KZ_PWK.forEach(function (k) { o[k] = 5; });
 function kzWajibAwal() { var o = {}; KZ_SERANG.forEach(function (k) { o[k] = true; }); return o; }
 function kzCfgAwal() {
   var d = { mode: 'solo', n: 15, timer: 20, acakSoal: true, acakOpsi: true, jawab: true, lb: true, speed: true, streak: true,
-    pw: true, tas: true, zona: true, batasKena: 3, freq: 'normal', bobot: kzBobotAwal(), wajib: kzWajibAwal(), redeem: true, teams: 2, tnama: ['', '', '', ''], makan: -1, serang: -1, batas: null, efek: {}, tskor: 'avg', maxLanggar: 3, maks: {} };
+    pw: true, tas: true, zona: true, batasKena: 3, freq: 'normal', bobot: kzBobotAwal(), wajib: kzWajibAwal(), redeem: true, teams: 2, tnama: ['', '', '', '', '', ''], makan: -1, serang: -1, batas: null, efek: {}, tskor: 'avg', maxLanggar: 3, maks: {} };
   try { var s = JSON.parse(load('kz_cfg') || 'null'); if (s) for (var k in d) if (s[k] !== undefined) d[k] = s[k]; } catch (e) {}
   KZ_PWK.forEach(function (k) { if (typeof d.bobot[k] !== 'number') d.bobot[k] = 5; if (d.wajib[k] === undefined) d.wajib[k] = false; });
   return d;
@@ -9798,7 +9798,7 @@ function kzRef(sub) { return AR.db.ref('arena/t/' + KZ.code + (sub ? '/' + sub :
 function kzCfg() { return (KZ.meta && KZ.meta.cfg) || kzCfgAwal(); }
 // nama tim buatan Sensei (19 Nov 2026); kosong = "Tim Merah/Biru/Emas/Hijau"
 function kzTN(i) { var a = kzCfg().tnama || [], s = a[i] != null ? String(a[i]).trim() : ''; return s || ('Tim ' + ((KZ_TEAMS[i] || KZ_TEAMS[0]).n)); }
-function kzTnUp() { var n = +((document.getElementById('kzTeams') || {}).value || 2); for (var i = 0; i < 4; i++) { var e = document.getElementById('kzTn' + i); if (e) e.style.display = i < n ? '' : 'none'; } }
+function kzTnUp() { var n = +((document.getElementById('kzTeams') || {}).value || 2); for (var i = 0; i < KZ_TEAMS.length; i++) { var e = document.getElementById('kzTn' + i); if (e) e.style.display = i < n ? '' : 'none'; } }
 function kzMode() { return kzCfg().mode; }
 function kzTest() { return kzMode() === 'test'; }
 function kzTeam() { return kzMode() === 'team'; }
@@ -10023,9 +10023,9 @@ function kzForm(cfgPakai) {
       + '<details class="ar-dt" open><summary>⚙️ Pengaturan <small>jumlah soal, waktu, tim, bonus</small></summary><div class="ar-dtb"><div class="kz-set">'
       + '<label>Jumlah soal <input class="ar-in" id="kzN" type="number" min="3" max="120" value="' + c.n + '" style="width:80px"></label>'
       + '<label>Waktu per soal ' + sel('kzT', [[10, '10 detik'], [15, '15 detik'], [20, '20 detik'], [30, '30 detik'], [45, '45 detik'], [60, '60 detik'], [0, 'Tanpa batas']], c.timer) + '</label>'
-      + '<span class="kz-tm"><label>Jumlah tim ' + sel('kzTeams', [[2, '2 tim'], [3, '3 tim'], [4, '4 tim']], c.teams) + '</label>'
+      + '<span class="kz-tm"><label>Jumlah tim ' + sel('kzTeams', [[2, '2 tim'], [3, '3 tim'], [4, '4 tim'], [5, '5 tim'], [6, '6 tim']], c.teams) + '</label>'
       + '<label>Skor tim ' + sel('kzTs', [['avg', 'rata-rata anggota'], ['sum', 'jumlah anggota']], c.tskor) + '</label>'
-      + '<label style="flex-basis:100%">Nama tim <span style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">' + [0, 1, 2, 3].map(function (i) { return '<input class="ar-in" id="kzTn' + i + '" maxlength="24" placeholder="Tim ' + KZ_TEAMS[i].n + '" value="' + esc((c.tnama || [])[i] || '') + '" style="flex:1;min-width:120px;border-left:6px solid ' + KZ_TEAMS[i].v + '">'; }).join('') + '</span></label></span>'
+      + '<label style="flex-basis:100%">Nama tim <span style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">' + [0, 1, 2, 3, 4, 5].map(function (i) { return '<input class="ar-in" id="kzTn' + i + '" maxlength="24" placeholder="Tim ' + KZ_TEAMS[i].n + '" value="' + esc((c.tnama || [])[i] || '') + '" style="flex:1;min-width:120px;border-left:6px solid ' + KZ_TEAMS[i].v + '">'; }).join('') + '</span></label></span>'
       + '<span class="kz-ts"><label>Maks. pelanggaran ' + sel('kzMl', [[1, '1'], [3, '3'], [5, '5']], c.maxLanggar) + '</label></span>'
       + '</div><div class="kz-cks">' + ck('acakSoal', 'Acak urutan soal tiap murid') + ck('acakOpsi', 'Acak urutan pilihan')
       + '<span class="kz-jw">' + ck('jawab', 'Tampilkan jawaban benar setelah menjawab') + '</span>'
@@ -10124,7 +10124,7 @@ function kzBacaForm(mode) {
   c.botK = arBotKarPeserta('kzBotK').map(function (b) { return { id: b.u.replace(/^~bot_/, ''), nama: b.nama, av: b.av, lv: b.lv }; });
   c.efek = {}; p.querySelectorAll('input[data-ef]').forEach(function (i) { if (i.value !== '' && +i.value >= 0) c.efek[i.dataset.ef] = Math.min(100000, Math.round(+i.value)); });
   c.efekStd = {}; Object.keys(KZ_EF0).forEach(function (k) { c.efekStd[k] = kzEfStd(k); });
-  c.teams = +g('kzTeams').value; c.tnama = [0, 1, 2, 3].map(function (i) { var e = g('kzTn' + i); return e ? e.value.trim().slice(0, 24) : ''; }); c.tskor = g('kzTs').value; c.maxLanggar = +g('kzMl').value; c.freq = g('kzFq').value;
+  c.teams = +g('kzTeams').value; c.tnama = [0, 1, 2, 3, 4, 5].map(function (i) { var e = g('kzTn' + i); return e ? e.value.trim().slice(0, 24) : ''; }); c.tskor = g('kzTs').value; c.maxLanggar = +g('kzMl').value; c.freq = g('kzFq').value;
   p.querySelectorAll('input[data-k]').forEach(function (i) { c[i.dataset.k] = i.checked; });
   p.querySelectorAll('input[data-bb]').forEach(function (i) { c.bobot[i.dataset.bb] = +i.value; });
   p.querySelectorAll('input[data-wj]').forEach(function (i) { c.wajib[i.dataset.wj] = i.checked; });
