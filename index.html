@@ -10438,7 +10438,7 @@ function kzRenderNanti() {
   if (KZ.rtimer) return;
   KZ.rtimer = setTimeout(function () {
     KZ.rtimer = 0;
-    var ae = document.activeElement; if (KZ.host && ae && ae.tagName === 'SELECT' && (arPanel() || document.body).contains(ae)) { kzRenderNanti(); return; } // dropdown Sensei sedang dibuka
+    var ae = document.activeElement; if (KZ.host && ae && ae.tagName === 'SELECT' && Date.now() - (KZ.selFokus || 0) < 8000 && (arPanel() || document.body).contains(ae)) { kzRenderNanti(); return; } // dropdown Sensei sedang dibuka
     if (!KZ.host && KZ.cur && !KZ.stale && KZ.view === 'play' && KZ.meta && KZ.meta.st === 'main' && KZ.P && !KZ.P.done) { var mi = document.getElementById('kzMini'); if (mi) mi.innerHTML = kzMiniHTML(); return; }
     kzRender();
   }, 250);
@@ -10868,11 +10868,11 @@ function kzLapKotakHTML() {
 function kzBoxSetHTML() {
   var P = kzPlayers().filter(function (x) { return !x.done && String(x.key).charAt(0) !== '~'; }).map(function (x) {
     var h = KZ.M[x.key] || {}, nb = (h.pws || []).filter(function (i) { return i === 'box'; }).length; return { key: x.key, nama: x.nama, nb: nb, isi: h.boxIsi || null };
-  }).filter(function (x) { return x.nb > 0; }).sort(function (a, b) { return String(a.nama || '').localeCompare(String(b.nama || ''), 'id'); });
+  }).filter(function (x) { return x.nb > 0 || x.isi; }).sort(function (a, b) { return String(a.nama || '').localeCompare(String(b.nama || ''), 'id'); });
   var u = KZ.bxU; if (u && !P.some(function (x) { return x.key === u; })) u = KZ.bxU = null;
   var h = '<div style="border-top:1px solid var(--kz-line);margin-top:12px;padding-top:10px"><div style="font-weight:700">🎰 Kotak Misteri yang sedang dipegang <small class="ar-muted">(murid tidak diberi tahu)</small></div>';
   if (!P.length) return h + '<p class="ar-muted" style="margin:6px 0 0">Saat ini tidak ada murid yang memegang Kotak Misteri.</p></div>';
-  h += '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0">' + P.map(function (x) { return kzPilChip('bxu', x.key, esc(x.nama) + ' 🎰×' + x.nb + (x.isi ? ' → ' + kzIsiNm(x.isi) : ''), u === x.key); }).join('') + '</div>';
+  h += '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0">' + P.map(function (x) { return kzPilChip('bxu', x.key, esc(x.nama) + (x.nb ? ' 🎰×' + x.nb : ' (kotaknya habis, menunggu kotak berikutnya)') + (x.isi ? ' → ' + kzIsiNm(x.isi) : ''), u === x.key); }).join('') + '</div>';
   if (!u) return h + '<div class="ar-muted">Ketuk nama murid untuk mengatur isi kotak yang dia buka berikutnya.</div></div>';
   var me = P.filter(function (x) { return x.key === u; })[0];
   return h + '<div class="ar-muted" style="margin:4px 0">Isi kotak berikutnya yang dibuka <b>' + esc(me.nama) + '</b>: ' + (me.isi ? '<b>' + kzIsiNm(me.isi) + '</b>' : 'acak (belum diatur)') + '</div><div class="kz-spg">'
@@ -10881,6 +10881,7 @@ function kzBoxSetHTML() {
 }
 // dropdown di layar Sensei: lepas fokus setelah memilih supaya layar boleh diperbarui lagi
 document.addEventListener('change', function (e) { if (window.KZ && KZ.host && e.target && e.target.tagName === 'SELECT') e.target.blur(); }, true);
+document.addEventListener('focusin', function (e) { if (window.KZ && KZ.host && e.target && e.target.tagName === 'SELECT') KZ.selFokus = Date.now(); }, true);
 function kzCekKena(n) {
   var P = KZ.P, X = +kzCfg().batasKena || 0; n = n || (P && P.kena) || 0; if (!P || P.done || !X || !kzOn('pw') || !n || n % X) return;
   var bb = kzCfg().bobot || {}, L = ['dj', 'shd', 'box'].filter(function (k) { return +bb[k] > 0; }); if (!L.length) L = ['dj', 'shd', 'box'];
