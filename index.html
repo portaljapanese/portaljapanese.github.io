@@ -4199,7 +4199,7 @@
   function latLessons(key) {
     var v = String(key).split('|');
     return state.lat.lessons.filter(function (L) {
-      var m = L.judul.match(/第(\d+)週/);
+      var m = (L.judul.match(/第(\d+)週/) || L.judul.match(/^(EXTRA) \d+/));
       return L.lv === v[0] && (!v[1] || L.cat === v[1]) && (!v[2] || (m && m[1] === v[2]));
     });
   }
@@ -4241,7 +4241,7 @@
       cats.forEach(function (cat) {
         var cl = ls.filter(function (L) { return L.cat === cat; }), ck = lv + '|' + cat, weeks = [], noWk = [];
         cl.forEach(function (L) {
-          var m = L.judul.match(/第(\d+)週/);
+          var m = (L.judul.match(/第(\d+)週/) || L.judul.match(/^(EXTRA) \d+/));
           if (!m) { noWk.push(L); return; }
           var g = null; weeks.forEach(function (x) { if (x.w === m[1]) g = x; });
           if (!g) { g = { w: m[1], ls: [] }; weeks.push(g); }
@@ -4253,7 +4253,7 @@
         noWk.forEach(function (L) { html += lessonHtml(L); });
         weeks.forEach(function (g) {
           var key = ck + '|' + g.w;
-          html += '<div class="wk"><div class="wk-h"><label class="wk-hl"><input type="checkbox" data-wk="' + esc(key) + '"><span>Minggu ' + g.w + ' <span lang="ja">第' + g.w + '週</span></span><em>' + g.ls.length + ' hari</em></label>' + tgBtn(key) + '</div>' +
+          html += '<div class="wk"><div class="wk-h"><label class="wk-hl"><input type="checkbox" data-wk="' + esc(key) + '"><span>' + (g.w === 'EXTRA' ? 'EXTRA' : 'Minggu ' + g.w + ' <span lang="ja">第' + g.w + '週</span>') + '</span><em>' + g.ls.length + (g.w === 'EXTRA' ? ' materi' : ' hari') + '</em></label>' + tgBtn(key) + '</div>' +
             '<div class="wk-b"' + (lat.open[key] ? '' : ' hidden') + '>';
           g.ls.forEach(function (L) { html += lessonHtml(L); });
           html += '</div></div>';
@@ -5281,7 +5281,7 @@ function deckReopen(m) {
 
 
   /* ---------- Tugas murid ---------- */
-  function lessonWeek(L) { var m = L.judul.match(/第(\d+)週/); return m ? m[1] : ''; }
+  function lessonWeek(L) { var m = (L.judul.match(/第(\d+)週/) || L.judul.match(/^(EXTRA) \d+/)); return m ? m[1] : ''; }
   function loadTugasSaya() {
     var box = document.getElementById('tugasBox'); if (!box) return;
     // sekadar pindah tab: pakai daftar tugas yang sudah ada (diambil ulang saat beranda dimuat penuh atau setelah 1 menit)
@@ -5346,7 +5346,7 @@ function deckReopen(m) {
           '<div class="lv-b"' + (tg.open[lv] ? '' : ' hidden') + '>' + loose.map(lsRow).join('') +
           order.map(function (w) {
             var key = lv + '|' + w;
-            return '<div class="wk"><div class="wk-h"><label class="wk-hl"><input type="checkbox" data-twk="' + esc(key) + '"><span>Minggu ' + w + ' <span lang="ja">第' + w + '週</span></span><em>' + weeks[w].length + ' hari</em></label>' + tgl(key) + '</div>' +
+            return '<div class="wk"><div class="wk-h"><label class="wk-hl"><input type="checkbox" data-twk="' + esc(key) + '"><span>' + (w === 'EXTRA' ? 'EXTRA' : 'Minggu ' + w + ' <span lang="ja">第' + w + '週</span>') + '</span><em>' + weeks[w].length + (w === 'EXTRA' ? ' materi' : ' hari') + '</em></label>' + tgl(key) + '</div>' +
               '<div class="wk-b"' + (tg.open[key] ? '' : ' hidden') + '>' + weeks[w].map(lsRow).join('') + '</div></div>';
           }).join('') + '</div></section>';
       }).join('');
