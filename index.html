@@ -1828,7 +1828,13 @@
   function openDeck(m) {
     var cards = m._cards || parseKanjiIsi(m.isi);
     var slides = [{ type: 'cover' }];
-    if (m._slides) { slides = slides.concat(m._slides); cards = []; }
+    if (m._slides) {
+      m._slides.forEach(function (s) {
+        slides.push(s);
+        if (s.type === 'kana' && bisaDitulis(s.c.k)) slides.push({ type: 'tulis', c: kartuTulisKana(s.c) });   // sesi tulis huruf
+      });
+      cards = [];
+    }
     cards.forEach(function (c, i) {
       if (!c.vocab) slides.push({ type: 'kanji', c: c, n: i + 1, steps: 1 });
       if (!c.vocab && bisaDitulis(c.k)) slides.push({ type: 'tulis', c: c });   // sesi tulis: sesudah kanji, sebelum kosakata
@@ -1989,7 +1995,7 @@
         '<div class="end-b">' + nextBtnHtml(true) + (flowPos() ? '' : quizFor(deck.m) ?
           '<button type="button" class="btn" id="toQuiz">Kerjakan kuis materi ini</button>' : '<button type="button" class="btn" id="toList">Kembali ke daftar materi</button>') +
         (!quizFor(deck.m) && state.dash && state.dash.user.peran === 'guru' ? '<p class="end-note">Catatan guru: kuis untuk materi ini belum terbaca (dicari id <b>' + esc(deck.m.id) + '</b> atau judul <b>Kuis: ' + esc(deck.m.judul) + '</b>). Jalankan menu <b>LMS → Cek kuis per materi</b> di Google Sheets.</p>' : '') +
-        (deck.slides.some(function (x) { return x.type === 'tulis'; }) ? '<button type="button" class="btn alt" id="toTulis">Latihan tulis semua kanji materi ini</button>' : '') +
+        (function () { var tl0 = deck.slides.filter(function (x) { return x.type === 'tulis'; })[0]; return tl0 ? '<button type="button" class="btn alt" id="toTulis">Latihan tulis semua ' + (tl0.c.kana ? 'huruf' : 'kanji') + ' materi ini</button>' : ''; })() +
         '<button type="button" class="btn alt" id="toStart">Ulangi dari awal</button></div></div>';
     }
     st.innerHTML = html;
@@ -2023,7 +2029,7 @@
       }
       document.getElementById('toStart').addEventListener('click', function () { goSlide(0); });
       var tt = document.getElementById('toTulis');
-      if (tt) tt.addEventListener('click', function () { exitFull(); var mm = deck.m, cc = deck.cards; deck = null; tulisDariMateri(mm, cc); });
+      if (tt) tt.addEventListener('click', function () { exitFull(); var mm = deck.m, cc = deck.slides.filter(function (x) { return x.type === 'tulis'; }).map(function (x) { return x.c; }); deck = null; tulisDariMateri(mm, cc); });
     }
     if (s.type === 'kanji' || s.type === 'kana') drawStrokes(s.c.k, full);
     if (s.type === 'tulis') bindSlideTulis(s);
@@ -5077,7 +5083,12 @@
     ujian: { nama: 'Ujian', ket: 'Hanya arti & bacaan, tulis dari ingatan.', tol: 1 }
   };
   var tulisLevel = 'jiplak';
-  function bisaDitulis(k) { k = String(k || '').trim(); return Array.from(k).length === 1 && /[\u3005\u3400-\u9fff\uf900-\ufaff]/.test(k); }
+  function bisaDitulis(k) { k = String(k || '').trim(); return Array.from(k).length === 1 && /[\u3041-\u3096\u30a1-\u30fa\u3005\u3400-\u9fff\uf900-\ufaff]/.test(k); }
+  // kartu kana (slide "! あ | a | …") → kartu untuk latihan tulis
+  function kartuTulisKana(c) {
+    if (!c._tc) c._tc = { k: c.k, arti: c.romaji, baca: '', kana: true, words: c.ex ? [{ k: c.ex, h: c.exr, a: c.exa }] : [] };
+    return c._tc;
+  }
   function tulisItems() {
     var lat = state.lat, out = [], seen = {};
     lat.lessons.forEach(function (L) {
@@ -5235,14 +5246,14 @@
     var levels = ctx.levels || ['jiplak', 'petunjuk', 'ujian'];
     if (levels.indexOf(tulisLevel) === -1) tulisLevel = levels[0];
     var jml = ctx.maks ? Math.min(ctx.items.length, ctx.maks) : ctx.items.length;
-    app.innerHTML = '<button class="back" type="button" id="back">' + esc(ctx.labelKembali) + '</button><h1>Latihan tulis kanji</h1>' +
-      '<div class="solo tl-start"><p>' + (ctx.judul ? '<b lang="ja">' + esc(ctx.judul) + '</b> · ' + jml + ' kanji.' :
+    app.innerHTML = '<button class="back" type="button" id="back">' + esc(ctx.labelKembali) + '</button><h1>Latihan tulis ' + (ctx.kana ? 'huruf' : 'kanji') + '</h1>' +
+      '<div class="solo tl-start"><p>' + (ctx.judul ? '<b lang="ja">' + esc(ctx.judul) + '</b> · ' + jml + (ctx.kana ? ' huruf.' : ' kanji.') :
         ctx.items.length + ' kanji terpilih. Latihan memakai ' + jml + ' kanji (atur di "Jumlah soal").') + '</p>' +
       '<h3>Pilih tingkat</h3><div class="tl-lv">' + levels.map(function (k) {
         var L = TULIS_LEVEL[k];
         return '<button type="button" class="tl-lvb' + (k === tulisLevel ? ' on' : '') + '" data-lv="' + k + '"><b>' + L.nama + '</b><span>' + L.ket + '</span></button>';
       }).join('') + '</div>' +
-      '<p class="tl-note">Tulis di kotak memakai jari, stylus, atau mouse, satu goresan demi satu goresan sesuai urutan. Kanji lulus kalau salahnya paling banyak ' + TULIS_MAKS_SALAH + ' goresan.</p>' +
+      '<p class="tl-note">Tulis di kotak memakai jari, stylus, atau mouse, satu goresan demi satu goresan sesuai urutan. ' + (ctx.kana ? 'Huruf' : 'Kanji') + ' lulus kalau salahnya paling banyak ' + TULIS_MAKS_SALAH + ' goresan.</p>' +
       '<div class="lat-act"><button type="button" class="btn" id="tlGo">Mulai menulis</button></div></div>';
     document.getElementById('back').addEventListener('click', ctx.kembali);
     app.querySelectorAll('.tl-lvb').forEach(function (b) {
@@ -5256,7 +5267,7 @@
 
   function runTulis(items, lvKey, ctx) {
     var LV = TULIS_LEVEL[lvKey], i = 0, lulus = 0, hasil = [];
-    var title = 'Latihan tulis kanji (' + LV.nama + ')';
+    var HR = ctx.kana ? 'huruf' : 'kanji', title = 'Latihan tulis ' + HR + ' (' + LV.nama + ')';
     var cak = []; items.forEach(function (it) { var j = it.L && it.L.judul && it.L.judul.split(':')[0].trim(); if (j && cak.indexOf(j) === -1) cak.push(j); });
     var info = { cakupan: cak.slice(0, 6).join('; ') + (cak.length > 6 ? ' (+' + (cak.length - 6) + ' lainnya)' : '') };
     app.innerHTML = '<button class="back" type="button" id="back">' + esc(ctx.labelKembali) + '</button><h1>' + esc(title) + '</h1>' +
@@ -5266,7 +5277,7 @@
     items.slice(0, 3).forEach(function (it) { loadStrokes(it.c.k).catch(function () {}); });
     function meta() {
       document.getElementById('bar').style.width = Math.round(i / items.length * 100) + '%';
-      document.getElementById('pos').textContent = 'Kanji ' + Math.min(i + 1, items.length) + ' / ' + items.length;
+      document.getElementById('pos').textContent = (ctx.kana ? 'Huruf ' : 'Kanji ') + Math.min(i + 1, items.length) + ' / ' + items.length;
       document.getElementById('sc').textContent = 'Lulus: ' + lulus;
     }
     function selesai() {
@@ -5279,7 +5290,7 @@
         '<div class="pr-score">' + lulus + ' / ' + jml + '</div>' +
         (ulang.length ? '<h3>Yang perlu diulang</h3><ul class="pr-wrong">' + ulang.map(function (h) {
           return '<li><span lang="ja">' + esc(h.it.c.k) + '</span> · ' + esc(h.it.c.arti) + ' — salah ' + h.salah + ' goresan' + (h.lewat ? ' (dilewati)' : '') + '</li>';
-        }).join('') + '</ul>' : '<p>Semua kanji lulus. Hebat!</p>') +
+        }).join('') + '</ul>' : '<p>Semua ' + HR + ' lulus. Hebat!</p>') +
         '<div class="lat-act"><button type="button" class="btn" id="again">Latihan lagi</button><button type="button" class="btn alt" id="toLat">' + esc(ctx.labelKembali.replace(/^←\s*/, '')) + '</button></div></div>';
       document.getElementById('again').addEventListener('click', function () { startTulis(ctx); });
       document.getElementById('toLat').addEventListener('click', ctx.kembali);
@@ -5313,7 +5324,7 @@
         });
       }).catch(function () {
         var inf = document.getElementById('tlInfo'); if (!inf) return;
-        inf.textContent = 'Urutan goresan kanji ini tidak dapat dimuat (periksa koneksi internet). Kanji ini dilewati.';
+        inf.textContent = 'Urutan goresan ' + HR + ' ini tidak dapat dimuat (periksa koneksi internet). ' + (ctx.kana ? 'Huruf' : 'Kanji') + ' ini dilewati.';
         tombolLanjut();
       });
     }
@@ -5331,7 +5342,7 @@
       var host = document.getElementById('tlsBody');
       if (!host || !deck || deck.slides[deck.i] !== s) return;
       padTulis(host, paths, { mode: 'jiplak', onSelesai: function () {} });
-      host.insertAdjacentHTML('afterbegin', '<p class="tls-note">Tebali kanji samar goresan demi goresan sesuai urutan. Tidak dinilai.</p>');
+      host.insertAdjacentHTML('afterbegin', '<p class="tls-note">Tebali ' + (s.c.kana ? 'huruf' : 'kanji') + ' samar goresan demi goresan sesuai urutan. Tidak dinilai.</p>');
     }).catch(function () {
       var host = document.getElementById('tlsBody');
       if (host) host.innerHTML = '<p class="tl-gores">Urutan goresan tidak dapat dimuat (periksa koneksi internet).</p>';
@@ -5339,11 +5350,12 @@
   }
   // tombol di slide penutup: latihan tulis (dinilai) semua kanji di materi ini
   function tulisDariMateri(m, cards) {
-    var L = { id: m.id, judul: m.judul, lv: '', cat: 'Kanji' }, seen = {};
+    var kana = cards.some(function (c) { return c.kana; });
+    var L = { id: m.id, judul: m.judul, lv: kana ? 'N6' : '', cat: kana ? 'Kana' : 'Kanji' }, seen = {};
     var items = cards.filter(function (c) { if (c.vocab || !bisaDitulis(c.k) || seen[c.k]) return false; seen[c.k] = 1; return true; })
       .map(function (c) { return { key: 'K:' + c.k, type: 'K', c: c, L: L }; });
     startTulis({
-      items: items, judul: m.judul, levels: ['petunjuk', 'ujian'], labelKembali: '← Kembali ke materi',
+      items: items, judul: m.judul, kana: kana, levels: ['petunjuk', 'ujian'], labelKembali: '← Kembali ke materi',
       kembali: function () { openDeck(m); goSlide(deck.slides.length - 1); }
     });
   }
@@ -5682,8 +5694,9 @@ function editTarget(s) {
     if (bl.length !== m._slides.length) return { kind: 'raw', label: 'Edit materi (teks)' };
     if (s.type === 'cover') return { kind: 'raw', label: 'Edit seluruh materi (teks)' };
     if (s.type === 'end') return { kind: 'teks', label: 'Tambah slide baru', baru: true, at: lines.length, idx: bl.length };
-    var b = bl[i - 1];
-    return b ? { kind: b.type === 'kana' ? 'kana' : 'teks', label: 'Edit slide ini', block: b, idx: i - 1 } : null;
+    if (s.type === 'tulis') return null;
+    var si = m._slides.indexOf(s), b = bl[si];
+    return b ? { kind: b.type === 'kana' ? 'kana' : 'teks', label: 'Edit slide ini', block: b, idx: si } : null;
   }
   if (s.c && s.c.vocab && m.tipe === 'kosakata' && s.type === 'kata') {
     var ci = (m._cards || []).indexOf(s.c);
