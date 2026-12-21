@@ -620,14 +620,16 @@
   .lat-h { margin: 4px 0 10px; }
   .lat-quick { display: flex; gap: 8px; margin-bottom: 10px; }
   /* Kosakataku */
-  .lat-quick .kosa-btn { margin-left: auto; border-color: var(--accent); color: var(--accent-text); }
+  .lat-quick { flex-wrap: wrap; }
+  .lat-quick .chipbtn { white-space: nowrap; }
+  .lat-quick .kosa-btn { border-color: var(--accent); color: var(--accent-text); }
   .kosa-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .kosa-top .lat-h { margin: 0; }
   .kosa-sub { color: var(--muted); font-size: .92rem; margin: 6px 0 10px; }
   .kosa-ok { background: var(--ok-soft); color: var(--ok); border-radius: 10px; padding: 8px 12px; }
-  .kosa-box { border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; margin: 12px 0; background: var(--surface); }
+  .kosa-box { border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; margin: 12px 0; background: var(--surface); min-width: 0; }
   .kosa-box h3 { margin: 0 0 8px; font-size: 1.02rem; }
-  .kosa-box h3 em, .kosa-d em, .kosa-imp em { font-style: normal; color: var(--muted); font-weight: 500; font-size: .88rem; }
+  .kosa-box h3 em, .kosa-d em, .kosa-imp em { font-style: normal; color: var(--muted); font-weight: 500; font-size: .88rem; margin-left: 6px; }
   .kosa-cari { display: flex; gap: 8px; }
   .kosa-cari input { flex: 1; min-width: 0; }
   .kosa-r { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); padding: 8px 0; }
@@ -635,18 +637,25 @@
   .kosa-k { font-size: 1.25rem; font-weight: 700; }
   .kosa-h { color: var(--accent-text); }
   .kosa-en { color: var(--muted); font-size: .9rem; flex-basis: 100%; }
-  .kosa-form { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; background: var(--surface-2); border-radius: 10px; padding: 10px; }
-  .kosa-form label { display: flex; flex-direction: column; gap: 4px; font-size: .88rem; color: var(--muted); }
-  .kosa-form input[type=text] { min-width: 180px; }
+  .kosa-form { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; background: var(--surface-2); border-radius: 10px; padding: 10px; }
+  .kosa-form label { flex: 1 1 100%; margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: .88rem; color: var(--muted); }
+  .kosa-form input[type=text], .kosa-form select { width: 100%; min-width: 0; box-sizing: border-box; }
+  .kosa-form > input[type=text] { flex: 1 1 160px; }
   .kosa-d { border-bottom: 1px solid var(--border); padding: 6px 0; }
   .kosa-dh { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-  .kosa-dn { flex: 1; min-width: 140px; text-align: left; background: none; border: 0; color: var(--text); font: inherit; font-weight: 700; cursor: pointer; padding: 4px 0; }
+  .kosa-dn { flex: 1 1 140px; min-width: 0; text-align: left; background: none; border: 0; color: var(--text); font: inherit; font-weight: 700; cursor: pointer; padding: 4px 0; overflow-wrap: anywhere; }
   .kosa-da { display: flex; flex-wrap: wrap; gap: 6px; }
-  .kosa-da .chipbtn { padding: 4px 10px; font-size: .82rem; }
-  .kosa-t { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: .92rem; }
-  .kosa-t td { border-top: 1px solid var(--border); padding: 5px 6px; vertical-align: top; }
-  .kosa-t td:first-child { font-weight: 700; white-space: nowrap; }
-  .kosa-x { background: none; border: 0; color: var(--bad); cursor: pointer; font-size: 1rem; }
+  .kosa-da .chipbtn, .kosa-d summary .chipbtn { padding: 4px 10px; font-size: .8rem; white-space: nowrap; }
+  .kosa-del { color: var(--bad); border-color: var(--bad); }
+  .kosa-ws { margin: 6px 0; }
+  .kosa-w { display: grid; grid-template-columns: minmax(70px, 34%) 1fr auto; gap: 4px 10px; align-items: center; border-top: 1px solid var(--border); padding: 6px 2px; font-size: .92rem; }
+  .kosa-wk { font-weight: 700; overflow-wrap: anywhere; }
+  .kosa-wk small { display: block; font-weight: 500; color: var(--accent-text); font-size: .8rem; }
+  .kosa-wa { min-width: 0; overflow-wrap: anywhere; }
+  .kosa-x { background: none; border: 0; color: var(--bad); cursor: pointer; font-size: 1rem; padding: 4px 8px; }
+  .kosa-file { display: inline-flex; position: relative; overflow: hidden; }
+  .kosa-file input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  .kosa-fn { margin-left: 8px; color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
   .kosa-imp { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
   .kosa-atr { color: var(--muted); font-size: .78rem; text-align: center; margin-top: 14px; }
   .lat-ck { display: inline-flex; align-items: center; margin: 0; padding: 2px; cursor: pointer; }
@@ -4305,7 +4314,7 @@
             '<button type="button" class="chipbtn" data-kpilih="' + i + '">' + (ui.form === i ? 'Batal' : '＋ Tambah') + '</button>' +
             (ui.form === i ? '<div class="kosa-form">' +
               (x.kj.length ? '<label>Tulisan <select id="ksTulis">' + x.kj.map(function (k) { return '<option lang="ja">' + esc(k) + '</option>'; }).join('') + '<option value="">' + esc(x.kn[0]) + ' (kana saja)</option></select></label>' : '') +
-              '<label>Arti Indonesia <input type="text" id="ksArti" maxlength="200" placeholder="Boleh kosong → pakai arti Inggris"></label>' +
+              '<label>Arti Indonesia <input type="text" id="ksArti" maxlength="200" placeholder="Kosong = pakai arti Inggris"></label>' +
               '<label>Masuk ke daftar ' + pilihDaftar('ksDaftar') + '</label>' +
               '<button type="button" class="btn" id="ksSimpan">Simpan</button></div>' : '') +
             '</div>';
@@ -4314,18 +4323,19 @@
         (daftar.length ? daftar.map(function (nm, di) {
           var ws = rows.filter(function (w) { return w.daftar === nm; }), buka = !!ui.buka[nm];
           return '<div class="kosa-d"><div class="kosa-dh"><button type="button" class="kosa-dn" data-kbuka="' + di + '" aria-expanded="' + buka + '"><span lang="ja">' + esc(nm) + '</span><em>' + ws.length + ' kata</em> ' + (buka ? '▴' : '▾') + '</button>' +
-            '<span class="kosa-da"><button type="button" class="chipbtn" data-kunduh="' + di + '">Unduh untuk Takoboto</button>' +
-            '<button type="button" class="chipbtn" data-kganti="' + di + '">Ganti nama</button>' +
-            '<button type="button" class="chipbtn" data-khapusd="' + di + '">Hapus daftar</button></span></div>' +
+            '<span class="kosa-da"><button type="button" class="chipbtn" data-kunduh="' + di + '" title="Unduh file CSV untuk diimpor ke Takoboto">⬇ Takoboto</button>' +
+            '<button type="button" class="chipbtn" data-kganti="' + di + '">✎ Ganti nama</button>' +
+            '<button type="button" class="chipbtn kosa-del" data-khapusd="' + di + '">Hapus</button></span></div>' +
             (ui.ganti === di ? '<div class="kosa-form"><input type="text" id="ksNama" maxlength="40" value="' + esc(nm) + '"><button type="button" class="btn" data-kgsimpan="' + di + '">Simpan nama</button></div>' : '') +
-            (buka ? '<table class="kosa-t">' + ws.map(function (w, wi) {
-              return '<tr><td lang="ja">' + esc(w.k) + '</td><td lang="ja">' + esc(w.h === w.k ? '' : w.h) + '</td><td>' + esc(w.a) + '</td>' +
-                '<td><button type="button" class="kosa-x" title="Hapus kata" data-khapusk="' + di + '|' + wi + '">✕</button></td></tr>';
-            }).join('') + '</table>' : '') + '</div>';
-        }).join('') + '<p class="kosa-sub"><button type="button" class="chipbtn" id="ksUnduhSemua">Unduh semua daftar (Takoboto)</button></p>'
+            (buka ? '<div class="kosa-ws">' + ws.map(function (w, wi) {
+              return '<div class="kosa-w"><span class="kosa-wk" lang="ja">' + esc(w.k) + (w.h && w.h !== w.k ? '<small lang="ja">' + esc(w.h) + '</small>' : '') + '</span>' +
+                '<span class="kosa-wa">' + esc(w.a) + '</span>' +
+                '<button type="button" class="kosa-x" title="Hapus kata" aria-label="Hapus ' + esc(w.k) + '" data-khapusk="' + di + '|' + wi + '">✕</button></div>';
+            }).join('') + '</div>' : '') + '</div>';
+        }).join('') + '<p class="kosa-sub"><button type="button" class="chipbtn" id="ksUnduhSemua">⬇ Unduh semua daftar (Takoboto)</button></p>'
         : '<p class="empty">Belum ada daftar. Cari kata di atas lalu tambahkan, atau impor dari Takoboto.</p>') + '</section>' +
       '<section class="kosa-box"><h3>Impor dari Takoboto</h3><p class="kosa-sub">Di Takoboto: buka daftar kata → menu → <i>Export to file</i>. Lalu pilih file .csv hasilnya di sini. History & Favorites tidak ikut.</p>' +
-        '<input type="file" id="ksFile" accept=".csv,text/csv,text/plain"><div id="ksImpor"></div></section>' +
+        '<label class="chipbtn kosa-file">📄 Pilih file CSV Takoboto<input type="file" id="ksFile" accept=".csv,text/csv,text/plain"></label><span class="kosa-fn" id="ksFileNama"></span><div id="ksImpor"></div></section>' +
       (guru ? '<section class="kosa-box"><h3>Kosakata murid</h3><p class="kosa-sub">Hanya bisa dilihat & diunduh, tidak diubah.</p><select id="ksMurid"><option value="">Pilih murid…</option></select><div id="ksMuridIsi"></div></section>' : '') +
       '<p class="kosa-atr">Kamus: JMdict © Electronic Dictionary Research and Development Group (CC BY-SA 4.0)</p></div>';
     p.innerHTML = html;
@@ -4389,6 +4399,7 @@
     });
     $('ksFile').addEventListener('change', function () {
       var f = this.files && this.files[0], box = $('ksImpor'); if (!f) return;
+      $('ksFileNama').textContent = f.name;
       box.innerHTML = '<div class="loading">Membaca file…</div>';
       var rd = new FileReader();
       rd.onload = function () {
@@ -4439,8 +4450,8 @@
           if (!nms.length) { box.innerHTML = '<p class="empty">Murid ini belum punya Kosakataku.</p>'; return; }
           box.innerHTML = nms.map(function (nm, i) {
             var ws = R.filter(function (w) { return w.daftar === nm; });
-            return '<details class="kosa-d"><summary><span lang="ja">' + esc(nm) + '</span> <em>' + ws.length + ' kata</em> <button type="button" class="chipbtn" data-gunduh="' + i + '">Unduh untuk Takoboto</button></summary>' +
-              '<table class="kosa-t">' + ws.map(function (w) { return '<tr><td lang="ja">' + esc(w.k) + '</td><td lang="ja">' + esc(w.h === w.k ? '' : w.h) + '</td><td>' + esc(w.a) + '</td></tr>'; }).join('') + '</table></details>';
+            return '<details class="kosa-d"><summary><span lang="ja">' + esc(nm) + '</span> <em>' + ws.length + ' kata</em> <button type="button" class="chipbtn" data-gunduh="' + i + '">⬇ Takoboto</button></summary>' +
+              '<div class="kosa-ws">' + ws.map(function (w) { return '<div class="kosa-w"><span class="kosa-wk" lang="ja">' + esc(w.k) + (w.h && w.h !== w.k ? '<small lang="ja">' + esc(w.h) + '</small>' : '') + '</span><span class="kosa-wa">' + esc(w.a) + '</span></div>'; }).join('') + '</div></details>';
           }).join('');
           box.querySelectorAll('[data-gunduh]').forEach(function (b) {
             b.addEventListener('click', function (e) { e.preventDefault(); var nm = nms[Number(b.getAttribute('data-gunduh'))]; kosaUnduhCsv(R.filter(function (w) { return w.daftar === nm; }), u + '-' + nm); });
@@ -4796,6 +4807,14 @@
       if (x.type !== 'V' || !x.w || seenA[x.w.a] || seenK[x.w.k]) return;
       seenA[x.w.a] = 1; seenK[x.w.k] = 1; pool.push(x.w);
     });
+    if (pool.length < 3 && state.lat) {   // daftar kecil: pengecoh dari daftar kosakata lain, level yang sama dulu
+      var pref = [], other = [];
+      state.lat.lessons.forEach(function (L2) { if (L2 !== L && L2.tipe === 'kosakata') (L2.lv === (L && L.lv) ? pref : other).push.apply(L2.lv === (L && L.lv) ? pref : other, L2.items); });
+      shuffleArr(pref).concat(shuffleArr(other)).forEach(function (x) {
+        if (pool.length >= 6 || x.type !== 'V' || !x.w || seenA[x.w.a] || seenK[x.w.k]) return;
+        seenA[x.w.a] = 1; seenK[x.w.k] = 1; pool.push(x.w);
+      });
+    }
     if (pool.length < 3) return null;
     var d = shuffleArr(pool).slice(0, 3), a2v = t === 'a2v';
     return {
@@ -4821,8 +4840,8 @@
     loading('Menyiapkan soal latihan…');
     var pV = Promise.resolve([]), pG = Promise.resolve([]);
     if (vItems.length) {
-      var lids = []; vItems.forEach(function (v) { if (lids.indexOf(v.L.id) === -1) lids.push(v.L.id); });
-      pV = call('getSoalLatihan', state.token, lids, vItems.map(function (v) { return v.key; }), vItems.length, true).then(function (r) {
+      var lids = []; vItems.forEach(function (v) { if (lids.indexOf(v.L.id) === -1 && !/^KSK-/.test(v.L.id)) lids.push(v.L.id); });
+      pV = (lids.length ? call('getSoalLatihan', state.token, lids, vItems.map(function (v) { return v.key; }), vItems.length, true) : Promise.resolve({ soal: [] })).then(function (r) {
         // kata yang belum punya soal di bank: buat soal dari daftar kosakatanya, supaya jumlah soal tetap utuh
         var ada = {}; (r.soal || []).forEach(function (q) { ada[q.key] = 1; });
         var lokal = [];
@@ -4838,7 +4857,10 @@
     }
     Promise.all([pV, pG]).then(function (res) {
       var qs = shuffleArr(kq.concat(res[0], res[1]));
-      if (!qs.length) { showError('Belum ada soal untuk cakupan ini.'); return; }
+      if (!qs.length) {
+        if (!extra && state.lat) { safeAlert('Belum ada soal untuk pilihan ini. Untuk kosakata, pilih minimal 4 kata.'); showDashboard('latihan'); return; }
+        showError('Belum ada soal untuk cakupan ini.'); return;
+      }
       if (meta.onSoal) meta.onSoal(qs);
       runPractice(qs, title, meta);
     }).catch(function (e) { showError(e.message); });
@@ -4977,7 +4999,7 @@
         say = isK ? (readSet(it.c)[0] || '') : it.w.h.split(' / ')[0];
         face1 = (isK ? '<span class="fc-tag">kanji</span>' : '<span class="fc-tag v">kata</span>') +
           (depan === 'kanji' ? '<div class="fc-big" lang="ja">' + esc(kanji) + '</div>' : '<div class="fc-arti">' + esc(arti) + '</div>');
-        face2 = '<div class="fc-big sm" lang="ja">' + esc(kanji) + '</div><div class="fc-read" lang="ja">' + esc(baca) + '</div><div class="fc-arti">' + esc(arti) + '</div>' +
+        face2 = '<div class="fc-big sm" lang="ja">' + esc(kanji) + '</div>' + (baca && baca !== kanji ? '<div class="fc-read" lang="ja">' + esc(baca) + '</div>' : '') + '<div class="fc-arti">' + esc(arti) + '</div>' +
           (isK && it.c.tip ? '<div class="fc-tip">' + esc(it.c.tip) + '</div>' : '');
       }
       area.innerHTML = '<button type="button" class="fc' + (isG ? ' fc-g' : '') + '" id="fc" aria-label="Balik kartu"><span class="fc-in"><span class="fc-face front">' + face1 +
