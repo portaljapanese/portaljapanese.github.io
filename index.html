@@ -619,6 +619,36 @@
   .lat { margin-top: 4px; }
   .lat-h { margin: 4px 0 10px; }
   .lat-quick { display: flex; gap: 8px; margin-bottom: 10px; }
+  /* Kosakataku */
+  .lat-quick .kosa-btn { margin-left: auto; border-color: var(--accent); color: var(--accent-text); }
+  .kosa-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .kosa-top .lat-h { margin: 0; }
+  .kosa-sub { color: var(--muted); font-size: .92rem; margin: 6px 0 10px; }
+  .kosa-ok { background: var(--ok-soft); color: var(--ok); border-radius: 10px; padding: 8px 12px; }
+  .kosa-box { border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; margin: 12px 0; background: var(--surface); }
+  .kosa-box h3 { margin: 0 0 8px; font-size: 1.02rem; }
+  .kosa-box h3 em, .kosa-d em, .kosa-imp em { font-style: normal; color: var(--muted); font-weight: 500; font-size: .88rem; }
+  .kosa-cari { display: flex; gap: 8px; }
+  .kosa-cari input { flex: 1; min-width: 0; }
+  .kosa-r { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); padding: 8px 0; }
+  .kosa-rw { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+  .kosa-k { font-size: 1.25rem; font-weight: 700; }
+  .kosa-h { color: var(--accent-text); }
+  .kosa-en { color: var(--muted); font-size: .9rem; flex-basis: 100%; }
+  .kosa-form { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; background: var(--surface-2); border-radius: 10px; padding: 10px; }
+  .kosa-form label { display: flex; flex-direction: column; gap: 4px; font-size: .88rem; color: var(--muted); }
+  .kosa-form input[type=text] { min-width: 180px; }
+  .kosa-d { border-bottom: 1px solid var(--border); padding: 6px 0; }
+  .kosa-dh { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .kosa-dn { flex: 1; min-width: 140px; text-align: left; background: none; border: 0; color: var(--text); font: inherit; font-weight: 700; cursor: pointer; padding: 4px 0; }
+  .kosa-da { display: flex; flex-wrap: wrap; gap: 6px; }
+  .kosa-da .chipbtn { padding: 4px 10px; font-size: .82rem; }
+  .kosa-t { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: .92rem; }
+  .kosa-t td { border-top: 1px solid var(--border); padding: 5px 6px; vertical-align: top; }
+  .kosa-t td:first-child { font-weight: 700; white-space: nowrap; }
+  .kosa-x { background: none; border: 0; color: var(--bad); cursor: pointer; font-size: 1rem; }
+  .kosa-imp { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+  .kosa-atr { color: var(--muted); font-size: .78rem; text-align: center; margin-top: 14px; }
   .lat-ck { display: inline-flex; align-items: center; margin: 0; padding: 2px; cursor: pointer; }
   .lat-ck input { pointer-events: none; }
   .lat-sb { padding: 0 12px 8px; }
@@ -4107,6 +4137,320 @@
     }).join('');
   }
 
+  /* ---------- KOSAKATAKU: daftar kata pribadi (murid & guru) + kamus JMdict + tukar file dengan Takoboto ----------
+     Data di server: kosaSaya / kosaSimpan / kosaHapus / kosaGantiNama / kosaGuruLihat (file spreadsheet terpisah).
+     Kamus ringkas (kamus/jmdict_umum.json di github.io) baru diunduh saat panel Kosakataku dibuka. */
+  var KAMUS_URL = window.KAMUS_URL || 'https://portaljapanese.github.io/kamus/jmdict_umum.json';
+  var KAMUS = null, kamusJanji = null;
+  var KOSA_LEWATI = { History: 1, Favorites: 1, Contributions: 1 };
+  function muatKamus() {
+    if (KAMUS) return Promise.resolve(KAMUS);
+    if (!kamusJanji) {
+      kamusJanji = fetch(KAMUS_URL).then(function (r) {
+        if (!r.ok) throw new Error('Kamus gagal dimuat (' + r.status + ').');
+        return r.json();
+      }).then(function (d) {
+        var L = d.w.map(function (e) {
+          var kn = String(e[2]).split(';');
+          return { id: String(e[0]), kj: e[1] ? String(e[1]).split(';') : [], kn: kn, hn: kn.map(kataToHira), en: String(e[3] || '') };
+        });
+        L.byId = {}; L.forEach(function (x) { L.byId[x.id] = x; });
+        KAMUS = L; return L;
+      }).catch(function (e) { kamusJanji = null; throw e; });
+    }
+    return kamusJanji;
+  }
+  var KANA_R = (function () {
+    var t = {}, v = ['a', 'i', 'u', 'e', 'o'];
+    var rows = { '': 'あいうえお', k: 'かきくけこ', s: 'さしすせそ', t: 'たちつてと', n: 'なにぬねの', h: 'はひふへほ', m: 'まみむめも', y: 'や-ゆ-よ', r: 'らりるれろ', w: 'わ---を',
+      g: 'がぎぐげご', z: 'ざじずぜぞ', d: 'だぢづでど', b: 'ばびぶべぼ', p: 'ぱぴぷぺぽ', f: 'ふぁふぃふふぇふぉ' };
+    Object.keys(rows).forEach(function (c) {
+      if (c === 'f') { t.fa = 'ふぁ'; t.fi = 'ふぃ'; t.fu = 'ふ'; t.fe = 'ふぇ'; t.fo = 'ふぉ'; return; }
+      for (var i = 0; i < 5; i++) if (rows[c][i] !== '-') t[c + v[i]] = rows[c][i];
+    });
+    var x = { shi: 'し', chi: 'ち', tsu: 'つ', ji: 'じ', wo: 'を', xtu: 'っ', ltu: 'っ', di: 'ぢ', du: 'づ', ti: 'ち', tu: 'つ', si: 'し', zi: 'じ', hu: 'ふ' };
+    Object.keys(x).forEach(function (k) { t[k] = x[k]; });
+    var yo = { ky: 'き', sh: 'し', ch: 'ち', ny: 'に', hy: 'ひ', my: 'み', ry: 'り', gy: 'ぎ', j: 'じ', by: 'び', py: 'ぴ', sy: 'し', ty: 'ち', zy: 'じ', jy: 'じ', cy: 'ち', dy: 'ぢ' };
+    Object.keys(yo).forEach(function (c) { t[c + 'a'] = yo[c] + 'ゃ'; t[c + 'u'] = yo[c] + 'ゅ'; t[c + 'o'] = yo[c] + 'ょ'; });
+    t.she = 'しぇ'; t.che = 'ちぇ'; t.je = 'じぇ';
+    return t;
+  })();
+  function romajiKeHira(s) {
+    s = String(s || '').toLowerCase().replace(/[āâ]/g, 'aa').replace(/[īî]/g, 'ii').replace(/[ūû]/g, 'uu').replace(/[ēê]/g, 'ee').replace(/[ōô]/g, 'ou').replace(/[\s']/g, '');
+    var out = '', i = 0;
+    while (i < s.length) {
+      var c = s[i];
+      if (c === '-') { out += 'ー'; i++; continue; }
+      if (c === 'n' && (i + 1 === s.length || !/[aiueoy]/.test(s[i + 1]))) { out += 'ん'; i++; continue; }
+      if ((c === s[i + 1] && /[bcdfghjkmpqrstvwxz]/.test(c)) || (c === 't' && s[i + 1] === 'c')) { out += 'っ'; i++; continue; }
+      var hit = false;
+      for (var n = 3; n >= 1; n--) { var k = KANA_R[s.substr(i, n)]; if (k) { out += k; i += n; hit = true; break; } }
+      if (!hit) { out += c; i++; }
+    }
+    return out;
+  }
+  function artiPendek(en) { return String(en || '').split(' / ')[0].split(', ').slice(0, 3).join(', '); }
+  function cariKamus(q) {
+    q = String(q || '').trim(); if (!q || !KAMUS) return [];
+    var ascii = /^[a-zA-Z\s'\-āīūēōâîûêô]+$/.test(q), ql = q.toLowerCase();
+    var hq = ascii ? romajiKeHira(q) : kataToHira(q);
+    if (ascii && /[a-z]/.test(hq)) hq = '';   // bukan romaji yang lengkap → cari arti Inggris saja
+    var hq2 = /わ$/.test(hq) ? hq.replace(/わ$/, 'は') : hq;   // konnichiwa → こんにちは
+    var out = [];
+    KAMUS.forEach(function (x, ix) {
+      var s = 999;
+      x.kj.forEach(function (k) { if (k === q) s = Math.min(s, 0); else if (k.indexOf(q) === 0) s = Math.min(s, 20 + k.length); else if (!ascii && k.indexOf(q) > 0) s = Math.min(s, 60 + k.length); });
+      if (hq) x.hn.forEach(function (h) { if (h === hq || h === hq2) s = Math.min(s, 1); else if (h.indexOf(hq) === 0) s = Math.min(s, 20 + h.length); });
+      if (ascii && ql.length >= 2 && s > 10) {
+        var gl = x.en.toLowerCase().split(/ \/ |, /);
+        var gi = gl.indexOf(ql); if (gi === -1) gi = gl.indexOf('to ' + ql);
+        if (gi !== -1) s = Math.min(s, 10 + Math.min(gi, 9));
+        else if (ql.length >= 4 && (' ' + x.en.toLowerCase() + ' ').indexOf(' ' + ql) !== -1) s = Math.min(s, 80);
+      }
+      if (s < 999) out.push({ s: s, i: ix, x: x });
+    });
+    out.sort(function (a, b) { return a.s - b.s || a.i - b.i; });
+    return out.slice(0, 30).map(function (o) { return o.x; });
+  }
+
+  // Lesson Flashcard dari daftar Kosakataku (level "Kosakataku", tidak ikut ke Tugas guru)
+  function kosaDaftarNama(rows) {
+    var order = [];
+    (rows || state.kosa || []).forEach(function (w) { if (order.indexOf(w.daftar) === -1) order.push(w.daftar); });
+    return order;
+  }
+  function kosaLessons() {
+    return kosaDaftarNama().map(function (nm) {
+      var ws = (state.kosa || []).filter(function (w) { return w.daftar === nm; })
+        .map(function (w) { return { k: w.k || w.h, h: w.h || w.k, a: w.a || '' }; }), cards = [];
+      for (var i = 0; i < ws.length; i += 7) cards.push({ k: 'g' + i, vocab: true, arti: '', words: ws.slice(i, i + 7) });
+      var L = { id: 'KSK-' + encodeURIComponent(nm).replace(/[%.'()*!~]/g, '_'), judul: nm, tipe: 'kosakata', level: 'Kosakataku', lv: 'Kosakataku', cat: 'Vocab', cards: cards };
+      L.items = lessonItems(L);
+      return L;
+    });
+  }
+  function kosaSegarkanLat() {
+    if (!state.lat) return;
+    state.lat.lessons = state.lat.lessons.filter(function (L) { return L.lv !== 'Kosakataku'; }).concat(kosaLessons());
+  }
+
+  // File CSV format Takoboto: List,ID,Time,Word,Translation (UTF-8 BOM, CRLF)
+  function csvBaca(text) {
+    var rows = [], row = [], f = '', q = false, s = String(text || '').replace(/^\ufeff/, '');
+    for (var i = 0; i < s.length; i++) {
+      var c = s[i];
+      if (q) { if (c === '"') { if (s[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; continue; }
+      if (c === '"') q = true;
+      else if (c === ',') { row.push(f); f = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && s[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; }
+      else f += c;
+    }
+    if (f || row.length) { row.push(f); rows.push(row); }
+    return rows.filter(function (r) { return r.some(function (x) { return x !== ''; }); });
+  }
+  function csvSel(v) { v = String(v == null ? '' : v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  function kosaUnduhCsv(words, nama) {
+    var ms = Date.now() + 62135596800000;   // Time Takoboto = tick .NET (1 tick = 100 ns sejak tahun 1)
+    var lines = ['List,ID,Time,Word,Translation'].concat(words.map(function (w, i) {
+      var bentuk = []; [w.k, w.h].forEach(function (x) { if (x && bentuk.indexOf(x) === -1) bentuk.push(x); });
+      return [w.daftar, w.id || '', String(ms + i) + '0000', bentuk.join(', '), w.a || ''].map(csvSel).join(',');
+    }));
+    var blob = new Blob(['\ufeff' + lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'Kosakataku-' + String(nama || 'semua').replace(/[\\\/:*?"<>|]+/g, '_') + '.csv';
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  function adaKanji(s) { return /[一-鿿々〆ヶ]/.test(s); }
+  function hanyaKana(s) { return /^[ぁ-ゖァ-ヺー・]+$/.test(s); }
+  // Satu baris Takoboto → kata Kosakataku. Arti Indonesia = potongan Translation yang bukan gloss Inggris JMdict.
+  function takobotoKeKata(r, daftar) {
+    var parts = String(r[3] || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    var k = parts[0] || '', h = parts.filter(hanyaKana)[0] || k;
+    if (!adaKanji(k) && hanyaKana(k)) h = k;
+    var id = String(r[1] || '').trim(), e = KAMUS && KAMUS.byId[id.split('.')[0]], eng = {};
+    if (e) e.en.toLowerCase().split(/ \/ |, /).forEach(function (g) { eng[g.trim()] = 1; });
+    var toks = String(r[4] || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean), indo = [];
+    toks.forEach(function (t) { if (!eng[t.toLowerCase()] && indo.indexOf(t) === -1) indo.push(t); });
+    var a = (e ? indo : toks).slice(0, 3).join(', ') || (e ? artiPendek(e.en) : '');
+    return { daftar: daftar, id: /^\d{1,8}(\.\d{1,3})?$/.test(id) ? id : '', k: k, h: h, a: a };
+  }
+
+  function kosaPesan(t, err) { state.kosaUI.pesan = t ? { t: t, err: !!err } : null; }
+  function kosaSetelah(rows, pesan) {
+    state.kosa = rows || []; kosaSegarkanLat(); kosaPesan(pesan); renderKosa();
+  }
+  function renderKosa() {
+    var p = document.getElementById('panel'), guru = state.user && state.user.peran === 'guru' && !window.LMS_MURID;
+    var ui = state.kosaUI = state.kosaUI || { q: '', buka: {}, ganti: -1 };
+    var rows = state.kosa || [], daftar = kosaDaftarNama(), hasil = KAMUS && ui.q ? cariKamus(ui.q) : [];
+    ui.hasil = hasil;
+    var pilihDaftar = function (id) {
+      return '<select id="' + id + '">' + daftar.map(function (d) { return '<option>' + esc(d) + '</option>'; }).join('') +
+        '<option value="__baru">＋ Daftar baru…</option></select><input type="text" id="' + id + 'B" maxlength="40" placeholder="Nama daftar baru"' + (daftar.length ? ' hidden' : '') + '>';
+    };
+    var html = '<div class="kosa">' +
+      '<div class="kosa-top"><button type="button" class="chipbtn" id="ksBack">← Flashcard</button><h2 class="lat-h">Kosakataku</h2></div>' +
+      '<p class="kosa-sub">Simpan kata sendiri dari kamus, latih di Flashcard (grup <b>Kosakataku</b>), dan tukar daftar dengan aplikasi Takoboto.</p>' +
+      (state.kosa === null ? '<p class="error">Daftar kata belum bisa dimuat dari server. Coba muat ulang halaman.</p>' : '') +
+      (ui.pesan ? '<p class="' + (ui.pesan.err ? 'error' : 'kosa-ok') + '">' + esc(ui.pesan.t) + '</p>' : '') +
+      '<section class="kosa-box"><h3>Cari kata</h3><form class="kosa-cari" id="ksForm"><input type="search" id="ksQ" lang="ja" placeholder="Kanji, kana, romaji, atau arti Inggris" value="' + esc(ui.q) + '">' +
+        '<button type="submit" class="btn">Cari</button></form><div id="ksHasil">' +
+        (ui.q && !KAMUS ? (ui.kamusGagal ? '' : '<div class="loading">Memuat kamus…</div>') : ui.q && !hasil.length ? '<p class="empty">Kata tidak ditemukan di kamus.</p>' : '') +
+        hasil.map(function (x, i) {
+          return '<div class="kosa-r"><div class="kosa-rw"><span class="kosa-k" lang="ja">' + esc(x.kj[0] || x.kn[0]) + '</span><span class="kosa-h" lang="ja">' + esc(x.kn.join('・')) + '</span>' +
+            (x.kj.length > 1 ? '<span class="kosa-h" lang="ja">' + esc(x.kj.slice(1).join('・')) + '</span>' : '') +
+            '<span class="kosa-en">' + esc(artiPendek(x.en)) + '</span></div>' +
+            '<button type="button" class="chipbtn" data-kpilih="' + i + '">' + (ui.form === i ? 'Batal' : '＋ Tambah') + '</button>' +
+            (ui.form === i ? '<div class="kosa-form">' +
+              (x.kj.length ? '<label>Tulisan <select id="ksTulis">' + x.kj.map(function (k) { return '<option lang="ja">' + esc(k) + '</option>'; }).join('') + '<option value="">' + esc(x.kn[0]) + ' (kana saja)</option></select></label>' : '') +
+              '<label>Arti Indonesia <input type="text" id="ksArti" maxlength="200" placeholder="Boleh kosong → pakai arti Inggris"></label>' +
+              '<label>Masuk ke daftar ' + pilihDaftar('ksDaftar') + '</label>' +
+              '<button type="button" class="btn" id="ksSimpan">Simpan</button></div>' : '') +
+            '</div>';
+        }).join('') + '</div></section>' +
+      '<section class="kosa-box"><h3>Daftar saya <em>' + rows.length + ' kata · ' + daftar.length + ' daftar</em></h3>' +
+        (daftar.length ? daftar.map(function (nm, di) {
+          var ws = rows.filter(function (w) { return w.daftar === nm; }), buka = !!ui.buka[nm];
+          return '<div class="kosa-d"><div class="kosa-dh"><button type="button" class="kosa-dn" data-kbuka="' + di + '" aria-expanded="' + buka + '"><span lang="ja">' + esc(nm) + '</span><em>' + ws.length + ' kata</em> ' + (buka ? '▴' : '▾') + '</button>' +
+            '<span class="kosa-da"><button type="button" class="chipbtn" data-kunduh="' + di + '">Unduh untuk Takoboto</button>' +
+            '<button type="button" class="chipbtn" data-kganti="' + di + '">Ganti nama</button>' +
+            '<button type="button" class="chipbtn" data-khapusd="' + di + '">Hapus daftar</button></span></div>' +
+            (ui.ganti === di ? '<div class="kosa-form"><input type="text" id="ksNama" maxlength="40" value="' + esc(nm) + '"><button type="button" class="btn" data-kgsimpan="' + di + '">Simpan nama</button></div>' : '') +
+            (buka ? '<table class="kosa-t">' + ws.map(function (w, wi) {
+              return '<tr><td lang="ja">' + esc(w.k) + '</td><td lang="ja">' + esc(w.h === w.k ? '' : w.h) + '</td><td>' + esc(w.a) + '</td>' +
+                '<td><button type="button" class="kosa-x" title="Hapus kata" data-khapusk="' + di + '|' + wi + '">✕</button></td></tr>';
+            }).join('') + '</table>' : '') + '</div>';
+        }).join('') + '<p class="kosa-sub"><button type="button" class="chipbtn" id="ksUnduhSemua">Unduh semua daftar (Takoboto)</button></p>'
+        : '<p class="empty">Belum ada daftar. Cari kata di atas lalu tambahkan, atau impor dari Takoboto.</p>') + '</section>' +
+      '<section class="kosa-box"><h3>Impor dari Takoboto</h3><p class="kosa-sub">Di Takoboto: buka daftar kata → menu → <i>Export to file</i>. Lalu pilih file .csv hasilnya di sini. History & Favorites tidak ikut.</p>' +
+        '<input type="file" id="ksFile" accept=".csv,text/csv,text/plain"><div id="ksImpor"></div></section>' +
+      (guru ? '<section class="kosa-box"><h3>Kosakata murid</h3><p class="kosa-sub">Hanya bisa dilihat & diunduh, tidak diubah.</p><select id="ksMurid"><option value="">Pilih murid…</option></select><div id="ksMuridIsi"></div></section>' : '') +
+      '<p class="kosa-atr">Kamus: JMdict © Electronic Dictionary Research and Development Group (CC BY-SA 4.0)</p></div>';
+    p.innerHTML = html;
+    var $ = function (id) { return document.getElementById(id); };
+    function gagal(e) { kosaPesan(e && e.message || String(e), true); renderKosa(); }
+    function namaDaftar(selId) {
+      var s = $(selId); if (!s) return '';
+      return s.value === '__baru' || !daftar.length ? String(($(selId + 'B') || {}).value || '').trim() : s.value;
+    }
+    $('ksBack').addEventListener('click', function () { kosaPesan(); drawLatihan(); });
+    $('ksForm').addEventListener('submit', function (e) {
+      e.preventDefault(); ui.q = $('ksQ').value.trim(); ui.form = -1; ui.kamusGagal = false; kosaPesan();
+      renderKosa();   // kamus dimuat di akhir renderKosa kalau belum ada
+    });
+    var ds = $('ksDaftar');
+    if (ds) ds.addEventListener('change', function () { $('ksDaftarB').hidden = ds.value !== '__baru'; if (ds.value === '__baru') $('ksDaftarB').focus(); });
+    p.querySelectorAll('[data-kpilih]').forEach(function (b) {
+      b.addEventListener('click', function () { var i = Number(b.getAttribute('data-kpilih')); ui.form = ui.form === i ? -1 : i; kosaPesan(); renderKosa(); });
+    });
+    if ($('ksSimpan')) $('ksSimpan').addEventListener('click', function () {
+      var x = ui.hasil[ui.form], t = $('ksTulis'), dn = namaDaftar('ksDaftar');
+      if (!dn) { safeAlert('Isi nama daftar dulu.'); return; }
+      var k = t ? (t.value || x.kn[0]) : x.kn[0], arti = $('ksArti').value.trim() || artiPendek(x.en);
+      this.disabled = true; this.textContent = 'Menyimpan…';
+      call('kosaSimpan', state.token, { daftar: dn, items: [{ id: x.id, k: k, h: x.kn[0], a: arti }] })
+        .then(function (r) { ui.form = -1; kosaSetelah(r, '「' + k + '」 tersimpan di daftar "' + dn + '".'); }).catch(gagal);
+    });
+    p.querySelectorAll('[data-kbuka]').forEach(function (b) {
+      b.addEventListener('click', function () { var nm = daftar[Number(b.getAttribute('data-kbuka'))]; ui.buka[nm] = !ui.buka[nm]; renderKosa(); });
+    });
+    p.querySelectorAll('[data-kunduh]').forEach(function (b) {
+      b.addEventListener('click', function () { var nm = daftar[Number(b.getAttribute('data-kunduh'))]; kosaUnduhCsv(rows.filter(function (w) { return w.daftar === nm; }), nm); });
+    });
+    if ($('ksUnduhSemua')) $('ksUnduhSemua').addEventListener('click', function () { kosaUnduhCsv(rows, 'semua'); });
+    p.querySelectorAll('[data-kganti]').forEach(function (b) {
+      b.addEventListener('click', function () { var i = Number(b.getAttribute('data-kganti')); ui.ganti = ui.ganti === i ? -1 : i; renderKosa(); });
+    });
+    p.querySelectorAll('[data-kgsimpan]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var lama = daftar[Number(b.getAttribute('data-kgsimpan'))], baru = $('ksNama').value.trim();
+        if (!baru || baru === lama) { ui.ganti = -1; renderKosa(); return; }
+        b.disabled = true;
+        call('kosaGantiNama', state.token, lama, baru).then(function (r) { ui.ganti = -1; ui.buka[baru] = ui.buka[lama]; kosaSetelah(r, 'Nama daftar diganti jadi "' + baru + '".'); }).catch(gagal);
+      });
+    });
+    p.querySelectorAll('[data-khapusd]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var nm = daftar[Number(b.getAttribute('data-khapusd'))], n = rows.filter(function (w) { return w.daftar === nm; }).length;
+        if (!safeConfirm('Hapus daftar "' + nm + '" beserta ' + n + ' katanya?')) return;
+        b.disabled = true;
+        call('kosaHapus', state.token, { daftar: nm }).then(function (r) { kosaSetelah(r, 'Daftar "' + nm + '" dihapus.'); }).catch(gagal);
+      });
+    });
+    p.querySelectorAll('[data-khapusk]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var v = b.getAttribute('data-khapusk').split('|'), nm = daftar[Number(v[0])];
+        var w = rows.filter(function (x) { return x.daftar === nm; })[Number(v[1])];
+        b.disabled = true;
+        call('kosaHapus', state.token, { daftar: nm, keys: [w.k + '|' + w.h] }).then(function (r) { kosaSetelah(r); }).catch(gagal);
+      });
+    });
+    $('ksFile').addEventListener('change', function () {
+      var f = this.files && this.files[0], box = $('ksImpor'); if (!f) return;
+      box.innerHTML = '<div class="loading">Membaca file…</div>';
+      var rd = new FileReader();
+      rd.onload = function () {
+        var csv = csvBaca(rd.result), head = (csv.shift() || []).map(function (h) { return h.trim(); });
+        if (head.join(',') !== 'List,ID,Time,Word,Translation') { box.innerHTML = '<p class="error">Ini bukan file ekspor Takoboto (kolom harus List, ID, Time, Word, Translation).</p>'; return; }
+        var lists = [], by = {};
+        csv.forEach(function (r) {
+          var nm = String(r[0] || '').trim();
+          if (!nm || KOSA_LEWATI[nm] || !String(r[3] || '').trim() || r[3] === 'Empty list') return;
+          if (!by[nm]) { by[nm] = []; lists.push(nm); }
+          by[nm].push(r);
+        });
+        if (!lists.length) { box.innerHTML = '<p class="empty">Tidak ada daftar kata di file ini (History & Favorites tidak ikut).</p>'; return; }
+        box.innerHTML = '<div class="kosa-imp">' + lists.map(function (nm, i) {
+          return '<label><input type="checkbox" data-kimp="' + i + '" checked> <span lang="ja">' + esc(nm) + '</span> <em>' + by[nm].length + ' kata</em></label>';
+        }).join('') + '</div><button type="button" class="btn" id="ksImporGo">Impor daftar yang dicentang</button>';
+        $('ksImporGo').addEventListener('click', function () {
+          var pilih = lists.filter(function (nm, i) { return box.querySelector('[data-kimp="' + i + '"]').checked; });
+          if (!pilih.length) return;
+          var btn = this; btn.disabled = true; btn.textContent = 'Mengimpor…';
+          muatKamus().catch(function () { return null; }).then(function () {
+            var hasilR = null, jalan = Promise.resolve();
+            pilih.forEach(function (nm) {
+              jalan = jalan.then(function () {
+                return call('kosaSimpan', state.token, { daftar: nm, items: by[nm].map(function (r) { return takobotoKeKata(r, nm); }) }).then(function (r) { hasilR = r; });
+              });
+            });
+            return jalan.then(function () {
+              var n = pilih.reduce(function (s, nm) { return s + by[nm].length; }, 0);
+              kosaSetelah(hasilR, n + ' kata dari ' + pilih.length + ' daftar Takoboto masuk ke Kosakataku. Arti bisa dicek di "Daftar saya".');
+            });
+          }).catch(gagal);
+        });
+      };
+      rd.onerror = function () { box.innerHTML = '<p class="error">File tidak bisa dibaca.</p>'; };
+      rd.readAsText(f, 'utf-8');
+    });
+    if (guru) {
+      var sm = $('ksMurid');
+      call('getMuridList', state.token).then(function (L) {
+        sm.innerHTML = '<option value="">Pilih murid…</option>' + L.map(function (m) { return '<option value="' + esc(m.username) + '">' + esc(m.nama + ' · ' + m.kelas) + '</option>'; }).join('');
+      }).catch(function () {});
+      sm.addEventListener('change', function () {
+        var box = $('ksMuridIsi'), u = sm.value; if (!u) { box.innerHTML = ''; return; }
+        box.innerHTML = '<div class="loading">Memuat…</div>';
+        call('kosaGuruLihat', state.token, u).then(function (R) {
+          var nms = kosaDaftarNama(R);
+          if (!nms.length) { box.innerHTML = '<p class="empty">Murid ini belum punya Kosakataku.</p>'; return; }
+          box.innerHTML = nms.map(function (nm, i) {
+            var ws = R.filter(function (w) { return w.daftar === nm; });
+            return '<details class="kosa-d"><summary><span lang="ja">' + esc(nm) + '</span> <em>' + ws.length + ' kata</em> <button type="button" class="chipbtn" data-gunduh="' + i + '">Unduh untuk Takoboto</button></summary>' +
+              '<table class="kosa-t">' + ws.map(function (w) { return '<tr><td lang="ja">' + esc(w.k) + '</td><td lang="ja">' + esc(w.h === w.k ? '' : w.h) + '</td><td>' + esc(w.a) + '</td></tr>'; }).join('') + '</table></details>';
+          }).join('');
+          box.querySelectorAll('[data-gunduh]').forEach(function (b) {
+            b.addEventListener('click', function (e) { e.preventDefault(); var nm = nms[Number(b.getAttribute('data-gunduh'))]; kosaUnduhCsv(R.filter(function (w) { return w.daftar === nm; }), u + '-' + nm); });
+          });
+        }).catch(function (e) { box.innerHTML = '<p class="error">' + esc(e.message) + '</p>'; });
+      });
+    }
+    if (ui.q && !KAMUS && !ui.kamusGagal) muatKamus().then(function () { if (document.getElementById('ksHasil')) renderKosa(); }).catch(function (e) { ui.kamusGagal = true; gagal(e); });
+  }
+
   function renderLatihan() {
     var p = document.getElementById('panel');
     if (state.lat) { drawLatihan(); return; }
@@ -4115,7 +4459,8 @@
   }
   function loadLatData() {
     if (state.lat) return Promise.resolve(state.lat);
-    return call('getLatihanData', state.token).then(function (d) {
+    return Promise.all([call('getLatihanData', state.token), call('kosaSaya', state.token).catch(function () { return null; })]).then(function (rr) {
+      var d = rr[0]; state.kosa = rr[1];
       state.vocIndex = buildVocIndex(d.materi);
       var lessons = d.materi.map(function (m) {
         // level: dari awal judul (judul lama) atau dari id (KJ-N3-…, GOI-N3-…, KK-N4-…; KJ-P1 = N5, KJ-P2 = N4)
@@ -4144,6 +4489,7 @@
         });
       });
       grammarLessons(d.grammar || []).forEach(function (L) { lessons.push(L); });
+      kosaLessons().forEach(function (L) { lessons.push(L); });
       var sel = {};
       try { sel = JSON.parse(localStorage.getItem('lms_sel2') || '{}'); } catch (e) {}
       state.lat = { lessons: lessons, hafal: new Set(d.hafal), sel: sel, n: 20, depan: 'kanji', incK: true, incV: true, incG: true };
@@ -4206,10 +4552,10 @@
 
   function drawLatihan() {
     var lat = state.lat, p = document.getElementById('panel');
-    if (!lat.lessons.length) { p.innerHTML = '<p class="empty">Belum ada flashcard untuk kelasmu.</p>'; return; }
-    var levels = LV_ORDER.concat(['Lainnya']).filter(function (lv) { return lat.lessons.some(function (L) { return L.lv === lv; }); });
+    if (!lat.lessons.length) { p.innerHTML = '<p class="empty">Belum ada flashcard untuk kelasmu.</p><p class="empty"><button type="button" class="btn" id="goKosa">＋ Kosakataku</button></p>'; document.getElementById('goKosa').addEventListener('click', renderKosa); return; }
+    var levels = LV_ORDER.concat(['Lainnya', 'Kosakataku']).filter(function (lv) { return lat.lessons.some(function (L) { return L.lv === lv; }); });
     var html = '<div class="lat">' + stk(pick(['yaruzo', 'benkyouchuu']), 'stk-hello') + '<h2 class="lat-h">Pilih yang mau dipelajari</h2>' +
-      '<div class="lat-quick"><button type="button" class="chipbtn" data-all="1">Pilih semua</button><button type="button" class="chipbtn" data-all="0">Kosongkan</button></div>';
+      '<div class="lat-quick"><button type="button" class="chipbtn" data-all="1">Pilih semua</button><button type="button" class="chipbtn" data-all="0">Kosongkan</button><button type="button" class="chipbtn kosa-btn" id="goKosa">＋ Kosakataku</button></div>';
     function lessonHtml(L) {
       var nV = L.items.filter(function (i) { return i.type === 'V'; }).length;
       var kLbl = L.tipe === 'grammar' ? L.items.length + ' pola' : L.tipe === 'kosakata' ? nV + ' kata' : L.cards.length + ' kanji · ' + nV + ' kata';
@@ -4249,7 +4595,7 @@
         });
         html += '<details class="sub" data-lg="' + esc(ck) + '"' + (isOpen(ck, cats.length === 1) ? ' open' : '') + '><summary>' +
           '<label class="lat-ck" title="Pilih semua ' + esc(lv + ' ' + cat) + '"><input type="checkbox" data-cat="' + esc(ck) + '"></label>' +
-          esc(lv + ' · ' + cat) + '<span class="grp-n">' + cl.length + '</span></summary><div class="lat-sb">';
+          esc(lv === 'Kosakataku' ? 'Daftar saya' : lv + ' · ' + cat) + '<span class="grp-n">' + cl.length + '</span></summary><div class="lat-sb">';
         noWk.forEach(function (L) { html += lessonHtml(L); });
         weeks.forEach(function (g) {
           var key = ck + '|' + g.w;
@@ -4342,6 +4688,7 @@
     document.getElementById('latDepan').addEventListener('change', function (e) { lat.depan = e.target.value; });
     document.getElementById('goTes').addEventListener('click', startTes);
     document.getElementById('goFlash').addEventListener('click', startFlash);
+    document.getElementById('goKosa').addEventListener('click', renderKosa);
   }
 
   function setTri(cb, total, on) { cb.checked = total > 0 && on === total; cb.indeterminate = on > 0 && on < total; }
