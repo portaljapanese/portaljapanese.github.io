@@ -1831,8 +1831,8 @@
     if (m._slides) { slides = slides.concat(m._slides); cards = []; }
     cards.forEach(function (c, i) {
       if (!c.vocab) slides.push({ type: 'kanji', c: c, n: i + 1, steps: 1 });
+      if (!c.vocab && bisaDitulis(c.k)) slides.push({ type: 'tulis', c: c });   // sesi tulis: sesudah kanji, sebelum kosakata
       if (c.words.length) slides.push({ type: 'kata', c: c, n: c.vocab ? i + 1 : 0, steps: c.words.length });
-      if (!c.vocab && bisaDitulis(c.k)) slides.push({ type: 'tulis', c: c });   // sesi tulis tiap kanji
     });
     if (!m._cards) ensureVocIndex().then(function () { if (deck && deck.slides[deck.i].type === 'kata') renderSlide(true); }).catch(function () {});
     slides.push({ type: 'end' });
