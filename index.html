@@ -729,6 +729,32 @@
   .fc-tag.g { color: var(--text); background: var(--surface-3); }
   .fc-act { display: flex; justify-content: center; gap: 12px; margin-top: 18px; }
   .fc-act .btn { min-width: 140px; }
+  /* Latihan tulis kanji */
+  .tl-start h3 { margin: 14px 0 8px; }
+  .tl-lv { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+  .tl-lvb { text-align: left; border: 1.5px solid var(--border); background: var(--surface); color: var(--text); border-radius: var(--radius-sm); padding: 12px 14px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; font: inherit; }
+  .tl-lvb span { font-size: .85rem; color: var(--muted); }
+  .tl-lvb.on { border-color: var(--coral); background: var(--coral-soft); }
+  .tl-note { font-size: .9rem; color: var(--muted); margin: 14px 0; }
+  .tl-q { text-align: center; margin-bottom: 10px; }
+  .tl-arti { font-size: 1.25rem; font-weight: 700; }
+  .tl-baca { font-family: var(--jp); color: var(--accent-text); margin-top: 4px; }
+  .tl-gores { font-size: .82rem; color: var(--muted); margin-top: 4px; }
+  .tl-pad { width: min(340px, 86vw); aspect-ratio: 1; margin: 0 auto; }
+  .tl-svg { width: 100%; height: 100%; display: block; background: var(--surface-2); border: 2px solid var(--border-strong); border-radius: var(--radius-sm); touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; }
+  .tl-svg.ok { border-color: var(--ok); } .tl-svg.no { border-color: var(--bad); }
+  .tl-svg path, .tl-svg polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .tl-ghost path { stroke: var(--border-strong); stroke-width: 4; }
+  .tl-done path { stroke: var(--text); stroke-width: 4.5; }
+  .tl-ink { stroke: var(--teal); stroke-width: 4.5; }
+  .tl-hint { stroke: var(--coral); stroke-width: 4.5; stroke-dasharray: 4 3; opacity: .85; }
+  .tl-dot { fill: var(--coral); opacity: .9; }
+  .tl-msg { min-height: 1.5em; text-align: center; font-weight: 600; margin: 10px 0 4px; font-size: .95rem; }
+  .tl-msg.ok { color: var(--ok); } .tl-msg.no { color: var(--bad); }
+  .tl-act { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .tl-act .chipbtn:disabled { opacity: .45; cursor: not-allowed; }
+  .tl-words { display: flex; flex-direction: column; gap: 4px; margin-top: 14px; font-size: .92rem; text-align: center; }
+  .tl-words b { font-family: var(--jp); }
   @media (prefers-reduced-motion: reduce) { .fc-in { transition: none; } }
   /* flashcard grammar */
   .fc.fc-g { max-width: 640px; aspect-ratio: auto; height: min(600px, calc(100vh - 250px)); height: min(600px, calc(100dvh - 250px)); min-height: 380px; }
@@ -4629,7 +4655,7 @@
         (adaG ? '<label><input type="checkbox" id="incG"' + (lat.incG ? ' checked' : '') + '> pola grammar</label>' : '') + '</span></div>' +
       '<div class="lat-opt"><label>Jumlah soal <select id="latN">' + [10, 20, 30, 50].map(function (n) { return '<option' + (n === lat.n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label>' +
       '<label>Flashcard dimulai dari <select id="latDepan"><option value="kanji"' + (lat.depan === 'kanji' ? ' selected' : '') + '>' + (adaG ? 'kanji / pola' : 'kanji') + '</option><option value="arti"' + (lat.depan === 'arti' ? ' selected' : '') + '>arti</option></select></label></div>' +
-      '<div class="lat-act"><button type="button" class="btn" id="goTes">Mulai tes</button><button type="button" class="btn alt" id="goFlash">Flashcard</button></div>' +
+      '<div class="lat-act"><button type="button" class="btn" id="goTes">Mulai tes</button><button type="button" class="btn alt" id="goFlash">Flashcard</button><button type="button" class="btn alt" id="goTulis">Latihan tulis</button></div>' +
       '<div class="lat-hafal" id="latHafal"></div></div>';
     p.innerHTML = html;
     syncChecks();
@@ -4701,6 +4727,7 @@
     document.getElementById('latDepan').addEventListener('change', function (e) { lat.depan = e.target.value; });
     document.getElementById('goTes').addEventListener('click', startTes);
     document.getElementById('goFlash').addEventListener('click', startFlash);
+    document.getElementById('goTulis').addEventListener('click', startTulis);
     document.getElementById('goKosa').addEventListener('click', renderKosa);
   }
 
@@ -5011,6 +5038,239 @@
       fc.addEventListener('click', function () { fc.classList.toggle('flip'); if (fc.classList.contains('flip') && say) speak(say); });
       document.getElementById('fcLagi').addEventListener('click', function () { deckF.push(deckF.shift()); if (deckF.length > 1) show(); else fc.classList.remove('flip'); });
       document.getElementById('fcHafal').addEventListener('click', function () { deckF.shift(); hafalNow++; if (FCLOG === lg) lg.hafal = hafalNow; markHafal([it.key], true); show(); });
+    }
+    show();
+  }
+
+  /* ---------- Latihan tulis kanji: murid menulis goresan demi goresan, dicek dengan data KanjiVG ----------
+     Tingkat: jiplak (kanji samar di belakang), petunjuk (titik mulai muncul saat salah), ujian (hanya arti & bacaan).
+     Kanji lulus kalau salah paling banyak TULIS_MAKS_SALAH goresan. Nilai dikirim lewat simpanLatihan (sheet Latihan). */
+  var TULIS_MAKS_SALAH = 2;
+  var TULIS_LEVEL = {
+    jiplak: { nama: 'Jiplak', ket: 'Kanji tampil samar, tinggal ditebali.', tol: 1.15 },
+    petunjuk: { nama: 'Petunjuk', ket: 'Kotak kosong, titik mulai muncul saat salah.', tol: 1.05 },
+    ujian: { nama: 'Ujian', ket: 'Hanya arti & bacaan, tulis dari ingatan.', tol: 1 }
+  };
+  var tulisLevel = 'jiplak';
+  function tulisItems() {
+    var lat = state.lat, out = [], seen = {};
+    lat.lessons.forEach(function (L) {
+      L.items.forEach(function (it) {
+        if (it.type !== 'K' || !isSel(L.id, it.key)) return;
+        var k = String(it.c.k || '').trim();
+        if (Array.from(k).length !== 1 || !/[\u3005\u3400-\u9fff\uf900-\ufaff]/.test(k) || seen[k]) return;
+        seen[k] = 1; out.push(it);
+      });
+    });
+    return out;
+  }
+  // titik-titik sepanjang path KanjiVG (koordinat kotak 109)
+  var tulisMeas = null;
+  function pathPts(d, n) {
+    if (!tulisMeas) {
+      var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      s.setAttribute('width', '0'); s.setAttribute('height', '0');
+      s.style.cssText = 'position:absolute;left:-9999px;top:0;';
+      tulisMeas = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      s.appendChild(tulisMeas); document.body.appendChild(s);
+    }
+    tulisMeas.setAttribute('d', d);
+    var len = tulisMeas.getTotalLength(), out = [];
+    for (var i = 0; i < n; i++) { var p = tulisMeas.getPointAtLength(len * i / (n - 1)); out.push({ x: p.x, y: p.y }); }
+    return { pts: out, len: len };
+  }
+  function resamplePts(pts, n) {
+    var d = [0];
+    for (var i = 1; i < pts.length; i++) d.push(d[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+    var total = d[d.length - 1], out = [], j = 0;
+    if (!total) { for (var z = 0; z < n; z++) out.push({ x: pts[0].x, y: pts[0].y }); return { pts: out, len: 0 }; }
+    for (var k = 0; k < n; k++) {
+      var t = total * k / (n - 1);
+      while (j < d.length - 2 && d[j + 1] < t) j++;
+      var seg = d[j + 1] - d[j] || 1, f = (t - d[j]) / seg;
+      out.push({ x: pts[j].x + (pts[j + 1].x - pts[j].x) * f, y: pts[j].y + (pts[j + 1].y - pts[j].y) * f });
+    }
+    return { pts: out, len: total };
+  }
+  function avgDist(a, b) { var s = 0; for (var i = 0; i < a.length; i++) s += Math.hypot(a[i].x - b[i].x, a[i].y - b[i].y); return s / a.length; }
+  // bandingkan goresan murid dengan goresan target → 'ok' | 'balik' (arah terbalik) | 'salah'
+  function cocokGores(user, target, tol) {
+    var N = 24, u = resamplePts(user, N), t = target;
+    var pendek = t.len < 20;
+    var batasAvg = (pendek ? 13 : 16) * tol, batasUjung = (pendek ? 18 : 24) * tol;
+    var maju = avgDist(u.pts, t.pts);
+    var ujung = Math.max(Math.hypot(u.pts[0].x - t.pts[0].x, u.pts[0].y - t.pts[0].y), Math.hypot(u.pts[N - 1].x - t.pts[N - 1].x, u.pts[N - 1].y - t.pts[N - 1].y));
+    var rasio = t.len ? u.len / t.len : 1;
+    var panjangOk = pendek ? u.len < 45 * tol : (rasio > 0.4 / tol && rasio < 2.6 * tol);
+    if (maju <= batasAvg && ujung <= batasUjung && panjangOk) return 'ok';
+    var rev = u.pts.slice().reverse();
+    if (avgDist(rev, t.pts) <= batasAvg && panjangOk) return 'balik';
+    return 'salah';
+  }
+
+  function startTulis() {
+    var all = tulisItems();
+    if (!all.length) { safeAlert('Pilih dulu kanji yang ingin dilatih menulis (centang di daftar kanji).'); return; }
+    app.innerHTML = '<button class="back" type="button" id="back">← Kembali ke Flashcard</button><h1>Latihan tulis kanji</h1>' +
+      '<div class="solo tl-start"><p>' + all.length + ' kanji terpilih. Latihan memakai ' + Math.min(all.length, state.lat.n) + ' kanji (atur di "Jumlah soal").</p>' +
+      '<h3>Pilih tingkat</h3><div class="tl-lv">' + Object.keys(TULIS_LEVEL).map(function (k) {
+        var L = TULIS_LEVEL[k];
+        return '<button type="button" class="tl-lvb' + (k === tulisLevel ? ' on' : '') + '" data-lv="' + k + '"><b>' + L.nama + '</b><span>' + L.ket + '</span></button>';
+      }).join('') + '</div>' +
+      '<p class="tl-note">Tulis di kotak memakai jari, stylus, atau mouse, satu goresan demi satu goresan sesuai urutan. Kanji lulus kalau salahnya paling banyak ' + TULIS_MAKS_SALAH + ' goresan.</p>' +
+      '<div class="lat-act"><button type="button" class="btn" id="tlGo">Mulai menulis</button></div></div>';
+    document.getElementById('back').addEventListener('click', function () { showDashboard('latihan'); });
+    app.querySelectorAll('.tl-lvb').forEach(function (b) {
+      b.addEventListener('click', function () {
+        tulisLevel = b.getAttribute('data-lv');
+        app.querySelectorAll('.tl-lvb').forEach(function (x) { x.classList.toggle('on', x === b); });
+      });
+    });
+    document.getElementById('tlGo').addEventListener('click', function () { runTulis(shuffleArr(all).slice(0, state.lat.n), tulisLevel); });
+  }
+
+  function runTulis(items, lvKey) {
+    var LV = TULIS_LEVEL[lvKey], i = 0, lulus = 0, hasil = [];
+    var title = 'Latihan tulis kanji (' + LV.nama + ')';
+    var cak = []; items.forEach(function (it) { var j = it.L && it.L.judul && it.L.judul.split(':')[0].trim(); if (j && cak.indexOf(j) === -1) cak.push(j); });
+    var info = { cakupan: cak.slice(0, 6).join('; ') + (cak.length > 6 ? ' (+' + (cak.length - 6) + ' lainnya)' : '') };
+    app.innerHTML = '<button class="back" type="button" id="back">← Kembali ke Flashcard</button><h1>' + esc(title) + '</h1>' +
+      '<div class="progress" aria-hidden="true"><i id="bar"></i></div><div class="solo-meta"><span id="pos"></span><span id="sc"></span></div><div class="solo" id="solo"></div>';
+    document.getElementById('back').addEventListener('click', function () { showDashboard('latihan'); });
+    var lg = fcLogStart(title, fcCakupan(items), items.length, 'solo');
+    items.slice(0, 3).forEach(function (it) { loadStrokes(it.c.k).catch(function () {}); });
+    function meta() {
+      document.getElementById('bar').style.width = Math.round(i / items.length * 100) + '%';
+      document.getElementById('pos').textContent = 'Kanji ' + Math.min(i + 1, items.length) + ' / ' + items.length;
+      document.getElementById('sc').textContent = 'Lulus: ' + lulus;
+    }
+    function selesai() {
+      meta();
+      if (FCLOG === lg) fcLogStop();
+      var jml = hasil.length;
+      if (jml && !info.saved) { info.saved = true; call('simpanLatihan', state.token, { jenis: title, cakupan: info.cakupan, jumlah: jml, benar: lulus }).catch(function () {}); }
+      var ulang = hasil.filter(function (h) { return !h.ok; });
+      document.getElementById('solo').innerHTML = '<div class="pr-end">' + stk(lulus >= jml * 0.8 ? pick(['yatta', 'sugoi']) : lulus >= jml * 0.5 ? 'ganbarou' : 'muzukashii', 'stk-mid') +
+        '<div class="pr-score">' + lulus + ' / ' + jml + '</div>' +
+        (ulang.length ? '<h3>Yang perlu diulang</h3><ul class="pr-wrong">' + ulang.map(function (h) {
+          return '<li><span lang="ja">' + esc(h.it.c.k) + '</span> · ' + esc(h.it.c.arti) + ' — salah ' + h.salah + ' goresan' + (h.lewat ? ' (dilewati)' : '') + '</li>';
+        }).join('') + '</ul>' : '<p>Semua kanji lulus. Hebat!</p>') +
+        '<div class="lat-act"><button type="button" class="btn" id="again">Latihan lagi</button><button type="button" class="btn alt" id="toLat">Ubah cakupan</button></div></div>';
+      document.getElementById('again').addEventListener('click', startTulis);
+      document.getElementById('toLat').addEventListener('click', function () { showDashboard('latihan'); });
+    }
+    function show() {
+      meta();
+      if (i >= items.length) { selesai(); return; }
+      var it = items[i], c = it.c, box = document.getElementById('solo');
+      if (items[i + 1]) loadStrokes(items[i + 1].c.k).catch(function () {});
+      var baca = readStr(c);
+      box.innerHTML = '<div class="tl-q"><div class="tl-arti">' + esc(c.arti) + '</div>' + (baca ? '<div class="tl-baca" lang="ja">' + esc(baca) + '</div>' : '') +
+        '<div class="tl-gores" id="tlInfo">Memuat urutan goresan…</div></div>' +
+        '<div class="tl-pad" id="tlPad"></div><div class="tl-msg" id="tlMsg" aria-live="polite"></div>' +
+        '<div class="tl-act"><button type="button" class="chipbtn" id="tlHint">Lihat goresan berikut</button><button type="button" class="chipbtn" id="tlReset">Hapus &amp; ulang</button><button type="button" class="chipbtn" id="tlSkip">Lewati</button></div>' +
+        '<div id="tlEnd"></div>';
+      loadStrokes(c.k).then(function (paths) {
+        if (document.getElementById('tlPad')) mulaiPad(it, paths);
+      }).catch(function () {
+        var inf = document.getElementById('tlInfo'); if (!inf) return;
+        inf.textContent = 'Urutan goresan kanji ini tidak dapat dimuat (periksa koneksi internet). Kanji ini dilewati.';
+        document.getElementById('tlEnd').innerHTML = '<div class="solo-actions"><button class="btn" type="button" id="next">' + (i + 1 < items.length ? 'Lanjut →' : 'Lihat hasil') + '</button></div>';
+        document.getElementById('next').addEventListener('click', function () { i++; show(); });
+      });
+    }
+    function mulaiPad(it, paths) {
+      var c = it.c, NS = 'http://www.w3.org/2000/svg';
+      var target = paths.map(function (d) { return pathPts(d, 24); });
+      var pos = 0, salah = 0, salahIni = 0, selesaiK = false, lewat = false;
+      document.getElementById('tlInfo').textContent = paths.length + ' goresan';
+      var pad = document.getElementById('tlPad');
+      pad.innerHTML = '<svg viewBox="0 0 109 109" class="tl-svg" id="tlSvg" role="img" aria-label="Kotak menulis kanji">' +
+        '<line x1="54.5" y1="0" x2="54.5" y2="109" class="guide"/><line x1="0" y1="54.5" x2="109" y2="54.5" class="guide"/>' +
+        '<g class="tl-ghost">' + (lvKey === 'jiplak' ? paths.map(function (d) { return '<path d="' + d + '"/>'; }).join('') : '') + '</g>' +
+        '<g class="tl-done" id="tlDone"></g><g id="tlFx"></g><polyline class="tl-ink" id="tlInk" points=""/></svg>';
+      var svg = document.getElementById('tlSvg'), ink = document.getElementById('tlInk'), doneG = document.getElementById('tlDone'), fx = document.getElementById('tlFx');
+      var msg = document.getElementById('tlMsg'), pts = null, pid = null;
+      function say(t, cls) { msg.textContent = t || ''; msg.className = 'tl-msg' + (cls ? ' ' + cls : ''); }
+      function toBox(e) { var r = svg.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * 109, y: (e.clientY - r.top) / r.height * 109 }; }
+      function addPath(g, d, cls) { var p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); if (cls) p.setAttribute('class', cls); g.appendChild(p); return p; }
+      function flash(d, cls, ms) { var p = addPath(fx, d, cls); setTimeout(function () { if (p.parentNode) p.parentNode.removeChild(p); }, ms || 900); }
+      function dot(t) {
+        var s = target[t].pts[0], el = document.createElementNS(NS, 'circle');
+        el.setAttribute('cx', s.x); el.setAttribute('cy', s.y); el.setAttribute('r', 4); el.setAttribute('class', 'tl-dot');
+        fx.appendChild(el); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 1400);
+      }
+      function tunjuk() { flash(paths[pos], 'tl-hint', 1400); dot(pos); }
+      function finish() {
+        selesaiK = true;
+        var ok = !lewat && salah <= TULIS_MAKS_SALAH;
+        if (ok) lulus++;
+        hasil.push({ it: it, ok: ok, salah: salah, lewat: lewat });
+        if (FCLOG === lg) { lg.dilihat[i] = 1; lg.hafal = lulus; }
+        svg.classList.add(ok ? 'ok' : 'no');
+        pad.querySelector('.tl-ghost').innerHTML = '';
+        doneG.innerHTML = ''; paths.forEach(function (d) { addPath(doneG, d); });
+        say(lewat ? 'Dilewati.' : ok ? (salah ? 'Lulus! Salah ' + salah + ' goresan.' : 'Sempurna! Semua goresan benar.') : 'Belum lulus — salah ' + salah + ' goresan. Coba ulangi nanti.', ok ? 'ok' : 'no');
+        ['tlHint', 'tlSkip'].forEach(function (id) { document.getElementById(id).disabled = true; });
+        document.getElementById('tlReset').textContent = 'Coba lagi (tidak dinilai)';
+        document.getElementById('tlEnd').innerHTML = '<div class="tl-words">' + c.words.slice(0, 4).map(function (w) {
+          return '<span><b lang="ja">' + esc(w.k) + '</b> <span lang="ja">' + esc(w.h) + '</span> · ' + esc(w.a) + '</span>';
+        }).join('') + '</div><div class="solo-actions"><button class="btn" type="button" id="next">' + (i + 1 < items.length ? 'Lanjut →' : 'Lihat hasil') + '</button></div>';
+        var nx = document.getElementById('next'); nx.focus(); nx.addEventListener('click', function () { i++; show(); });
+        meta();
+      }
+      function reset(bebas) {
+        pos = 0; salahIni = 0; doneG.innerHTML = ''; fx.innerHTML = ''; svg.classList.remove('ok', 'no');
+        if (bebas) {
+          pad.querySelector('.tl-ghost').innerHTML = lvKey === 'jiplak' ? paths.map(function (d) { return '<path d="' + d + '"/>'; }).join('') : '';
+          say('Latihan bebas: tidak mengubah nilai.');
+        } else say('');
+      }
+      function nilaiGores(user) {
+        var r = cocokGores(user, target[pos], LV.tol);
+        if (r === 'ok') {
+          addPath(doneG, paths[pos]); pos++; salahIni = 0;
+          if (pos >= paths.length) { if (!selesaiK) finish(); else say('Bagus! Kanji selesai ditulis.', 'ok'); }
+          else say('');
+          return;
+        }
+        // cek apakah goresan ini sebenarnya goresan lain (urutan salah)
+        var lain = -1;
+        for (var t = pos + 1; t < target.length; t++) if (cocokGores(user, target[t], LV.tol) === 'ok') { lain = t; break; }
+        if (!selesaiK) salah++;
+        salahIni++;
+        say(r === 'balik' ? 'Arah goresan terbalik. Perhatikan titik mulainya.' : lain >= 0 ? 'Urutan salah: itu goresan ke-' + (lain + 1) + '. Sekarang goresan ke-' + (pos + 1) + '.' : 'Belum tepat. Coba lagi goresan ke-' + (pos + 1) + '.', 'no');
+        if (salahIni >= 3) tunjuk(); else if (lvKey !== 'ujian') dot(pos);
+      }
+      svg.addEventListener('pointerdown', function (e) {
+        if (pid !== null) return;
+        if (selesaiK && pos >= paths.length) return;
+        e.preventDefault(); pid = e.pointerId;
+        try { svg.setPointerCapture(pid); } catch (er) {}
+        pts = [toBox(e)]; ink.setAttribute('points', pts[0].x + ',' + pts[0].y);
+      });
+      svg.addEventListener('pointermove', function (e) {
+        if (e.pointerId !== pid || !pts) return;
+        e.preventDefault();
+        var p = toBox(e), q = pts[pts.length - 1];
+        if (Math.hypot(p.x - q.x, p.y - q.y) < 0.8) return;
+        pts.push(p); ink.setAttribute('points', pts.map(function (a) { return a.x.toFixed(1) + ',' + a.y.toFixed(1); }).join(' '));
+      });
+      function up(e) {
+        if (e.pointerId !== pid) return;
+        pid = null; var user = pts; pts = null; ink.setAttribute('points', '');
+        if (!user || user.length < 2) { if (user) user.push({ x: user[0].x + 0.5, y: user[0].y + 0.5 }); else return; }
+        nilaiGores(user);
+      }
+      svg.addEventListener('pointerup', up);
+      svg.addEventListener('pointercancel', function (e) { if (e.pointerId === pid) { pid = null; pts = null; ink.setAttribute('points', ''); } });
+      document.getElementById('tlHint').addEventListener('click', function () {
+        if (pos >= paths.length) return;
+        if (!selesaiK) salah++;
+        tunjuk(); say('Goresan ke-' + (pos + 1) + ' ditunjukkan (dihitung 1 salah).', 'no');
+      });
+      document.getElementById('tlReset').addEventListener('click', function () { reset(selesaiK); });
+      document.getElementById('tlSkip').addEventListener('click', function () { lewat = true; finish(); });
     }
     show();
   }
