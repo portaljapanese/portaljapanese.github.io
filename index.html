@@ -865,6 +865,7 @@
   .jd-tag { display: inline-block; font-size: .68rem; font-weight: 700; color: var(--accent-text); background: var(--accent-soft); border-radius: 999px; padding: 1px 8px; flex-shrink: 0; }
   .jd-link.kuis .jd-tag, .jd-ei.kuis .jd-tag { color: var(--coral-text); background: var(--coral-soft); }
   .jd-jt { min-width: 0; }
+  .jd-lab { font-weight: 800; }
   .jd-n { font-weight: 700; color: var(--muted); min-width: 1.6em; flex-shrink: 0; }
   .jd-ck { margin-left: auto; flex-shrink: 0; }
   .jd-tools { display: flex; justify-content: flex-end; margin: -4px 0 12px; }
@@ -5828,6 +5829,12 @@ function tandaiMateri(id) {
   call('tandaiMateriSelesai', state.token, id).catch(function () { delete s._m[id]; });
 }
 /* Bahasan per pertemuan: tiap materi lalu kuis materinya, lalu kuis pertemuan */
+function jdLab(it) {
+  var c = it.lab || '';
+  if (c === 'Kuis per pertemuan') c = /^KQ-N6/.test(it.id) ? (/huruf/i.test(it.judul) ? 'Kana' : 'Vocab') : 'Grammar';
+  c = c.replace(/^Kuis /, '').replace(/^Kosakata$/, 'Vocab').replace(/^Grammar & pola kalimat$/, 'Grammar');
+  return c ? '[' + c + '] ' : '';
+}
 function jadwalRows(d, keepEmpty) {
   var mat = {}, kz = {};
   (state.dash.materi || []).forEach(function (m) { mat[m.id] = m; });
@@ -5836,7 +5843,13 @@ function jadwalRows(d, keepEmpty) {
   var seenM = {}, out = [];
   rows.forEach(function (r) {
     var items = [], seen = {};
-    function add(it) { var key = it.t + ':' + it.id; if (seen[key]) return; seen[key] = 1; items.push(it); }
+    function add(it) {
+      var key = it.t + ':' + it.id, x = it.t === 'm' ? mat[it.id] : kz[it.id];
+      if (seen[key]) return;
+      seen[key] = 1;
+      it.lab = catOf(it.id, x.judul, x.tipe, x.kategori)[1];
+      items.push(it);
+    }
     function addM(id, pair) {
       if (!mat[id] || seenM[id]) return;
       seenM[id] = 1;
@@ -5867,7 +5880,7 @@ function flowPos() {
 function nextBtnHtml(withBack) {
   var p = flowPos();
   if (!p) return '';
-  if (p.next) return '<span class="next-lbl">Berikutnya: ' + (p.next.t === 'k' ? 'Kuis' : 'Materi') + ' — ' + esc(p.next.judul) + '</span>' +
+  if (p.next) return '<span class="next-lbl">Berikutnya: ' + (p.next.t === 'k' ? 'Kuis' : 'Materi') + ' — ' + esc(jdLab(p.next) + p.next.judul) + '</span>' +
     '<button type="button" class="btn" data-next="1">Lanjut ke bahasan berikutnya ▶</button>';
   return '<span class="next-lbl">Ini bahasan terakhir di Pertemuan ' + esc(state.flow.pertemuan) + '.</span>' +
     (withBack ? '<button type="button" class="btn" data-next="1">Kembali ke jadwal</button>' : '');
@@ -5920,7 +5933,7 @@ function renderJadwal() {
         '<ol class="jd-list">' + pt.items.map(function (it, i) {
           return '<li><button type="button" class="jd-link' + (it.t === 'k' ? ' kuis' : '') + '" data-pt="' + pt.pertemuan + '" data-ix="' + i + '">' +
             '<span class="jd-n">' + (i + 1) + '.</span><span class="jd-tag">' + (it.t === 'k' ? 'Kuis' : 'Materi') + '</span>' +
-            '<span class="jd-jt">' + esc(it.judul) + '</span>' +
+            '<span class="jd-jt"><b class="jd-lab">' + esc(jdLab(it)) + '</b>' + esc(it.judul) + '</span>' +
             (isDone(it) ? '<span class="jd-ck" role="img" aria-label="Selesai">✅</span>' : '') + '</button></li>';
         }).join('') + '</ol></details>';
     }).join('') : '<p class="empty">Belum ada materi LMS di jadwal ini.</p>');
@@ -5966,7 +5979,7 @@ function renderJadwalEdit(p, d) {
         '<ol class="jd-list jd-drop" data-pt="' + r.pertemuan + '">' + (r.items.length ? r.items.map(function (it, i) {
           return '<li class="jd-ei' + (it.t === 'k' ? ' kuis' : '') + '" data-pt="' + r.pertemuan + '" data-ix="' + i + '">' +
             '<span class="jd-grip" title="Tekan-tahan lalu geser" aria-hidden="true">⠿</span>' +
-            '<span class="jd-tag">' + (it.t === 'k' ? 'Kuis' : 'Materi') + '</span><span class="jd-jt">' + esc(it.judul) + '</span>' +
+            '<span class="jd-tag">' + (it.t === 'k' ? 'Kuis' : 'Materi') + '</span><span class="jd-jt"><b class="jd-lab">' + esc(jdLab(it)) + '</b>' + esc(it.judul) + '</span>' +
             '<span class="jd-eact"><button type="button" data-mv="up" aria-label="Naik">▲</button><button type="button" data-mv="down" aria-label="Turun">▼</button>' +
             '<select data-to aria-label="Pindah ke pertemuan"><option value="">Pindah ke…</option>' + nos.filter(function (n) { return n !== r.pertemuan; }).map(function (n) {
               return '<option value="' + n + '">Pertemuan ' + n + '</option>'; }).join('') + '</select></span></li>';
