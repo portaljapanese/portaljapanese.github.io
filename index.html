@@ -14542,6 +14542,8 @@ function arLmTimUI(m, side, mid, qEl) {
 .sg-res{display:flex;gap:18px;margin:10px 0}.sg-res div{color:var(--muted);font-size:.85rem}.sg-res b{display:block;font-size:1.8rem;color:var(--text,inherit)}
 @media (prefers-reduced-motion:reduce){.sg-w{animation:none}}
 </style><style>
+.sd-ov{position:fixed;inset:0;z-index:80;background:#4d1220;padding-top:env(safe-area-inset-top,0px)}
+.sd-ov iframe{display:block;width:100%;height:100%;border:0}
 .sg-hub{display:flex;flex-direction:column;gap:12px}
 .sg-gcard{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius,16px);overflow:hidden}
 .sg-ghead{display:flex;align-items:center;gap:14px;width:100%;padding:16px 18px;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer;min-height:64px}
@@ -14557,7 +14559,8 @@ var SG = { data: null, prog: null, open: '', S: null };
 var SG_PER = 6;          // kata baru per level
 var SG_KEY = 'gabung';   // nama progres di sheet GameProgres
 var SG_GAMES = [
-  { id: 'sambung', icon: '火山', nama: 'Sambung Kanji', ket: 'Sambungkan kanji ke arti atau bacaannya', body: sgBodySambung }
+  { id: 'sambung', icon: '火山', nama: 'Sambung Kanji', ket: 'Sambungkan kanji ke arti atau bacaannya', body: sgBodySambung },
+  { id: 'domino', icon: '文', nama: 'Domino Kalimat', ket: 'Susun kata jadi kalimat, lalu robohkan dominonya', body: sgBodyDomino }
 ];
 
 // Potong kata jadi tulisan: setiap potongan berisi satu kanji beserta kana yang menempel.
@@ -14595,6 +14598,8 @@ function sgCur() { var p = SG.prog && SG.prog[SG_KEY]; return Math.min(Math.max(
 /* ---------- tab Game: daftar game, isinya terbuka saat diklik ---------- */
 function renderGame() {
   var panel = document.getElementById('panel'); if (!panel) return;
+  var u = (state.user && state.user.username) || '';
+  if (SG.u !== u) { if (SG.u !== undefined) { SG.data = SG.prog = SG._seq = null; } SG.u = u; SG.sdKirim = 0; }   // ganti akun: progres diambil ulang
   panel.innerHTML = '<div class="sg-hub">' + SG_GAMES.map(function (g) {
     var open = SG.open === g.id;
     return '<div class="sg-gcard' + (open ? ' open' : '') + '"><button class="sg-ghead" type="button" data-g="' + g.id + '" aria-expanded="' + open + '">' +
@@ -14867,6 +14872,67 @@ function sgEnd(win) {
     if (win) { SG.prog[SG_KEY] = SG.prog[SG_KEY] || {}; SG.prog[SG_KEY].level = Math.max(SG.prog[SG_KEY].level || 1, lvBaru); }
     call('gameSimpan', state.token, { game: SG_KEY, level: lvBaru, skor: S.score }).then(function (p) { if (p) SG.prog = p; }).catch(function () {});
   }
+}
+
+/* ---------- DOMINO KALIMAT (halaman /domino/, dibuka di layar penuh) ----------
+   Progres di sheet GameProgres, satu baris per bagian: level = level berikutnya yang terbuka,
+   skor = tanda bingkai emas (1 angka biner per level). N3 dibagi dua baris karena 54 level.
+   Kalimat yang sudah keluar & latar pilihan disimpan di perangkat. */
+var SD_BAG = { N5: [0, 25], N4: [25, 34], N3: [59, 54] };   // nomor awal di jendela.js, jumlah level
+var SD_BARIS = [['domino-N5', 'N5', 0, 25], ['domino-N4', 'N4', 0, 34], ['domino-N3', 'N3', 0, 27], ['domino-N3b', 'N3', 27, 27]];
+function sdKunci() { return 'domino_' + ((state.user && state.user.username) || ''); }
+function sdLokal() { try { return JSON.parse(load(sdKunci()) || '{}') || {}; } catch (e) { return {}; } }
+// gabungan catatan server dan perangkat: yang lebih maju yang dipakai
+function sdPunya() {
+  var P = Object.assign({}, sdLokal().punya || {});
+  SD_BARIS.forEach(function (b) {
+    var r = (SG.prog || {})[b[0]]; if (!r) return;
+    var a = SD_BAG[b[1]][0] + b[2], lv = (Number(r.level) || 1) - 1 - b[2], em = Number(r.skor) || 0;
+    for (var i = 0; i < b[3]; i++) {
+      if (Math.floor(em / Math.pow(2, i)) % 2) P[a + i] = 2;
+      else if (i < lv) P[a + i] = Math.max(P[a + i] || 0, 1);
+    }
+  });
+  return P;
+}
+function sdJml(P, bag) { var a = SD_BAG[bag][0], n = 0; for (var i = 0; i < SD_BAG[bag][1]; i++) if (P[a + i]) n++; return n; }
+function sdCatat(bag) {
+  var P = sdPunya(), a = SD_BAG[bag][0], lv = 1;
+  while (lv <= SD_BAG[bag][1] && P[a + lv - 1]) lv++;
+  SD_BARIS.filter(function (b) { return b[1] === bag; }).reduce(function (antre, b) {
+    var em = 0; for (var i = 0; i < b[3]; i++) if (P[a + b[2] + i] === 2) em += Math.pow(2, i);
+    var r = (SG.prog || {})[b[0]] || {};
+    if ((Number(r.level) || 1) >= lv && (Number(r.skor) || 0) === em) return antre;   // sudah sama
+    return antre.then(function () { return call('gameSimpan', state.token, { game: b[0], level: lv, skor: em }); }).then(function (p) { if (p) SG.prog = p; });
+  }, Promise.resolve()).catch(function () {});   // gagal kirim: tetap ada di perangkat, dikirim lagi saat game dibuka
+}
+function sdTutup() { var o = document.getElementById('sdOv'); if (o) o.remove(); document.body.style.overflow = ''; if (currentTab === 'game') renderGame(); }
+function sdBuka() {
+  window.SG_DOMINO = {
+    guru: !!(state.user && state.user.peran === 'guru'),
+    muat: function () { var d = sdLokal(); d.punya = sdPunya(); return d; },
+    simpan: function (d) { store(sdKunci(), JSON.stringify(d)); },
+    catat: sdCatat, tutup: sdTutup
+  };
+  var o = document.createElement('div'); o.id = 'sdOv'; o.className = 'sd-ov';
+  o.innerHTML = '<iframe src="/domino/" title="Domino Kalimat"></iframe>';
+  document.body.appendChild(o); document.body.style.overflow = 'hidden';
+}
+function sgBodyDomino(box) {
+  if (!SG.prog) {
+    box.innerHTML = '<p class="loading">Menyiapkan game…</p>';
+    call('gameData', state.token).then(function (d) {
+      SG.data = d.materi || []; SG.prog = d.prog || {}; SG._seq = null;
+      if (currentTab === 'game' && SG.open === 'domino') renderGame();
+    }).catch(function (e) { box.innerHTML = '<p class="empty">' + esc(e.message) + '</p>'; });
+    return;
+  }
+  if (!SG.sdKirim) { SG.sdKirim = 1; ['N5', 'N4', 'N3'].forEach(function (b) { if (sdJml(sdPunya(), b)) sdCatat(b); }); }
+  var P = sdPunya();
+  box.innerHTML = '<p>Lihat artinya, lalu susun kata-katanya jadi kalimat. Kalau benar, dominonya roboh sampai ujung. Setiap level yang selesai membuka satu gambar.</p>' +
+    '<div class="sg-card"><div class="sg-res">' + ['N5', 'N4', 'N3'].map(function (b) { return '<div>' + b + '<b>' + sdJml(P, b) + '</b>dari ' + SD_BAG[b][1] + '</div>'; }).join('') + '</div>' +
+    '<div class="sg-row"><button class="btn" id="sdMain" type="button">Main</button></div></div>';
+  document.getElementById('sdMain').onclick = sdBuka;
 }
 </script>
 
