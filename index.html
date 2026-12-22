@@ -1230,6 +1230,24 @@
   .lj-r .lj-n { width: 9mm; flex: none; text-align: center; font-weight: 700; font-size: 9pt; border-right: .25mm solid #000; height: 100%; display: flex; align-items: center; justify-content: center; margin-right: 1mm; }
   .lj-r.rei .lj-n { font-size: 7pt; font-weight: 500; }
   .lj-foot { position: absolute; left: 13mm; right: 13mm; bottom: 4.5mm; font-size: 6.5pt; text-align: center; color: #444; }
+  /* padat: awal */
+  .cover.cv-polos { align-items: center; text-align: center; padding-left: 6cqw; gap: 3cqw; }
+  .cover.cv-polos .cv-title { font-size: 5.4cqw; max-width: 84cqw; }
+  .cover.cv-polos .mascot { position: static; order: -1; width: 17cqw; height: 17cqw; margin: 0; align-self: center; }
+  .tx-isi { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+  .tx-z { display: flex; flex-direction: column; gap: 1.2cqw; min-width: 0; }
+  .tx-sub { font-weight: 800; font-size: 2.6cqw; line-height: 1.35; color: var(--accent-text); margin-top: 1cqw; padding-left: 1.2cqw; border-left: .6cqw solid var(--accent); }
+  .tx-sub:first-child { margin-top: 0; }
+  .ed-baris { position: absolute; right: 1.2cqw; top: 1.2cqw; z-index: 6; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .ed-baris .ed-btn { position: static; }
+  @media (max-width: 640px) {
+    .cover.cv-polos { padding-left: 7cqw; gap: 4cqh; }
+    .cover.cv-polos .cv-title { font-size: min(9cqw, 5.2cqh); }
+    .cover.cv-polos .mascot { width: min(42cqw, 24cqh); height: min(42cqw, 24cqh); }
+    .tx-z { gap: 1.2cqh; }
+    .tx-sub { font-size: min(4.8cqw, 2.7cqh); margin-top: .8cqh; padding-left: 2.4cqw; border-left-width: 1.2cqw; }
+  }
+  /* padat: akhir */
 </style>
 </head>
 <body>
@@ -1882,13 +1900,15 @@
   }
   function openDeck(m) {
     var cards = m._cards || parseKanjiIsi(m.isi);
-    var slides = [{ type: 'cover' }];
+    var slides = [{ type: 'cover' }], antre = [];
     if (m._slides) {
       m._slides.forEach(function (s) {
-        if (s.type === 'teks' && txRapiAktif(m.id)) { slides = slides.concat(txPecah(s)); return; }
+        if (s.type === 'teks' && txRapiAktif(m.id)) { antre.push(s); return; }
+        if (antre.length) { slides = slides.concat(txSusun(antre)); antre = []; }
         slides.push(s);
         if (s.type === 'kana' && bisaDitulis(s.c.k)) slides.push({ type: 'tulis', c: kartuTulisKana(s.c) });   // sesi tulis huruf
       });
+      if (antre.length) slides = slides.concat(txSusun(antre));
       cards = [];
     }
     cards.forEach(function (c, i) {
@@ -2131,6 +2151,74 @@
       return m ? '<div class="' + (m[1] === '✓' ? 'v' : 'x') + '"><b>' + m[1] + '</b><span>' + esc(m[2]) + '</span></div>' : '<p style="margin:0">' + esc(l.trim()) + '</p>';
     }).join('') + '</div>';
   }
+  // padat: awal
+  // Semua bagian satu materi disusun sekaligus: bagian pendek berbagi slide, dan pemisahan dipilih
+  // supaya tiap slide terisi merata (sebisa mungkin tidak memotong bagian atau tabel di tengah).
+  function txSusun(srcs) {
+    var A = [], IDEAL = 41, MAKS = 49.6;
+    srcs.forEach(function (S) {
+      var us = txRapi(S.items || []);
+      us.forEach(function (u, k) {
+        if (u.kind === 'grup' && u.g === 'tabel') u.rows.forEach(function (r, ri) { A.push({ s: S, u: u, r: r, ri: ri, awal: !k && !ri }); });
+        else A.push({ s: S, u: u, awal: !k });
+      });
+    });
+    var N = A.length, best = [0], dari = [0];
+    if (!N) return [];
+    function rakit(a, b) {
+      var g = [], src = [], tb = null;
+      for (var i = a; i < b; i++) {
+        var x = A[i];
+        if (src[src.length - 1] !== x.s) { if (i > a && x.s.title) g.push({ kind: 'sub', t: x.s.title }); src.push(x.s); tb = null; }
+        if (x.r) {
+          if (!tb || tb.asal !== x.u) { tb = { kind: 'grup', g: 'tabel', head: x.u.head, polos: x.u.polos, rows: [], asal: x.u }; g.push(tb); }
+          tb.rows.push(x.r);
+        } else { tb = null; g.push(x.u); }
+      }
+      var padat = g.filter(function (u) { return u.kind === 'ex'; }).length > 2;
+      return { g: g, padat: padat, src: src, b: g.reduce(function (w, u) { return w + (u.kind === 'sub' ? 5.6 * Math.ceil(txLebar(u.t) / 34) : u.kind === 'img' && g.length > 1 ? 36 : txBerat(u, padat) * (u.g === 'banding' ? 1.15 : 1)); }, 0) + 4.4 * (Math.ceil(txLebar(A[a].s.title) / 26) - 1) };
+    }
+    function potong(j) {   // ongkos memisah slide tepat sebelum unsur ke-j
+      if (j >= N || A[j].awal) return 0;
+      var c = 260, q = A[j - 1];
+      if (A[j].r && q.r && q.u === A[j].u) c += 160 + (A[j].ri < 2 || q.u.rows.length - A[j].ri < 2 ? 260 : 0);
+      if (q.u.kind === 'p' && (/:$/.test(q.u.t) || q.awal)) c += 500;
+      return c;
+    }
+    for (var j = 1; j <= N; j++) {
+      best[j] = Infinity;
+      for (var i = j - 1; i >= 0; i--) {
+        var r = rakit(i, j);
+        if (j - i > 1 && r.b > MAKS) break;
+        var d = IDEAL - r.b, c = best[i] + 90 + potong(j) + (d > 0 ? d * d : 5 * d * d);
+        if (c < best[j]) { best[j] = c; dari[j] = i; }
+      }
+    }
+    var out = [], ke = N, pernah = [];
+    while (ke > 0) { out.unshift([dari[ke], ke]); ke = dari[ke]; }
+    return out.map(function (x) {
+      var r = rakit(x[0], x[1]), S = r.src[0], k = pernah.indexOf(S) >= 0;
+      pernah = pernah.concat(r.src);
+      return { type: 'teks', title: S.title ? S.title + (k ? ' (lanjutan)' : '') : '', n: k ? 0 : S.n, steps: 0, bullets: [], rows: [], items: r.g, grup: r.g, padat: r.padat, _src: S, _srcs: r.src, _b: r.b,
+        imgs: r.g.filter(function (u) { return u.kind === 'img'; }).map(function (u) { return u.n; }), auds: r.g.filter(function (u) { return u.kind === 'audio'; }).length };
+    });
+  }
+  // ukuran isi mengikuti ruang: isi sedikit membesar, isi penuh mengecil sedikit
+  function txPas(st) {
+    var sl = st && st.querySelector('.sl.tx-rapi'), z = sl && sl.querySelector('.tx-z');
+    if (!z) return;
+    var lo = .8, hi = 1.4;
+    sl.style.overflow = 'hidden';
+    function muat(v) { z.style.zoom = v; return sl.scrollHeight <= sl.clientHeight && sl.scrollWidth <= sl.clientWidth && z.scrollWidth <= z.clientWidth + 1; }
+    if (muat(hi)) lo = hi;
+    for (var i = 0; i < 6 && lo < hi; i++) { var t = (lo + hi) / 2; if (muat(t)) lo = t; else hi = t; }
+    sl.style.overflow = '';
+    while (!muat(lo) && lo > .7) lo -= .02;   // dicek lagi dengan gulir aktif
+  }
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { if (deck) txPas(document.getElementById('stage')); });
+  window.addEventListener('resize', function () { if (deck) txPas(document.getElementById('stage')); });
+  document.addEventListener('load', function (e) { if (deck && e.target && e.target.closest && e.target.closest('.tx-z')) txPas(document.getElementById('stage')); }, true);
+  // padat: akhir
   function txGrupHtml(it, SAY) {
     if (it.g === 'tabel') {
       var n = it.rows.concat(it.head ? [it.head] : []).reduce(function (a, r) { return Math.max(a, r.length); }, 0);
@@ -2159,12 +2247,13 @@
     var html = '';
     if (s.type === 'cover') {
       var logo = state.settings && state.settings.logo_url;
-      html = '<div class="sl cover">' +
+      var polos = txRapiAktif(m.id);
+      html = '<div class="sl cover' + (polos ? ' cv-polos' : '') + '">' +
         (logo ? '<img class="mascot" src="' + esc(logo) + '" alt="">' : stk('benkyouchuu', 'mascot')) +
         '<div class="cv-title" lang="ja">' + esc(m.judul) + '</div>' +
-        '<div class="tiles">' + (deck.m._cards || deck.cards).map(function (c, i) {
+        (polos ? '</div>' : '<div class="tiles">' + (deck.m._cards || deck.cards).map(function (c, i) {
           return '<button type="button" class="tile' + (c.vocab ? ' sm' : '') + '" data-go="' + i + '" lang="ja" aria-label="' + esc(c.k + ' ' + c.arti) + '">' + esc(c.k) + '</button>';
-        }).join('') + '</div></div>';
+        }).join('') + '</div></div>');
     } else if (s.type === 'kanji') {
       var c = s.c, r = parseBaca(c.baca);
       html = '<div class="sl kj">' +
@@ -2193,8 +2282,9 @@
         return '<p class="tx-p">' + e + '</p>';
       }
       var items = s.grup || txGrup(s.items && s.items.length ? s.items : []);
-      html = '<div class="sl tx tx2' + (s.grup ? ' tx-rapi' : '') + (s.padat ? ' tx-padat' : '') + '">' + (s.title ? '<div class="tx-h">' + esc(s.title) + '</div>' : '') +
+      html = '<div class="sl tx tx2' + (s.grup ? ' tx-rapi' : '') + (s.padat ? ' tx-padat' : '') + '">' + (s.title ? '<div class="tx-h">' + esc(s.title) + '</div>' : '') + (s.grup ? '<div class="tx-isi"><div class="tx-z">' : '') +
         items.map(function (it) {
+          if (it.kind === 'sub') return '<div class="tx-sub">' + esc(it.t) + '</div>';
           if (it.kind === 'p') return para(it.t);
           if (it.kind === 'grup') return txGrupHtml(it, SAY);
           if (it.kind === 'xv') return '<div class="tx-xv" lang="ja"><div class="x"><b class="no">✗</b> ' + esc(it.x) + '</div><div class="v"><b class="ok">✓</b> ' + esc(it.v) + '</div>' + (it.n ? '<div class="n">' + esc(it.n) + '</div>' : '') + '</div>';
@@ -2208,7 +2298,7 @@
               (it.a ? '<span class="tx-a">' + esc(it.a) + '</span>' : '') + '</div>' +
             (jp ? '<button type="button" class="say2" data-say="' + esc(it.jp) + '" aria-label="Dengarkan">' + SAY + '</button>' : '') +
           '</div>';
-        }).join('') + '</div>';
+        }).join('') + (s.grup ? '</div></div>' : '') + '</div>';
     } else if (s.type === 'kana') {
       var kc = s.c;
       html = '<div class="sl kj kana">' +
@@ -2247,6 +2337,7 @@
         '<button type="button" class="btn alt" id="toStart">Ulangi dari awal</button></div></div>';
     }
     st.innerHTML = html;
+    if (s.grup) txPas(st);
     st.focus({ preventScroll: true });
     if (deck.i >= deck.slides.length - 2) tandaiMateri(deck.m.id);
     if (s.type === 'end') bindNext(st);
@@ -5960,6 +6051,18 @@ function editTarget(s) {
 }
 function addEditBtn(st, s) {
   if (!isGuru() || !deck || !deck.m || !deck.m.id) return;
+  if (s._srcs && s._srcs.length > 1) {   // slide gabungan: satu tombol edit per bagian
+    var br = document.createElement('div'); br.className = 'ed-baris';
+    s._srcs.forEach(function (x, i) {
+      var inf = editTarget({ type: 'teks', _src: x });
+      if (!inf || (inf.kind === 'raw' && i)) return;
+      var e1 = document.createElement('button');
+      e1.type = 'button'; e1.className = 'ed-btn'; e1.title = x.title || ''; e1.textContent = '✏️ ' + (inf.kind === 'raw' ? inf.label : 'Edit bagian ' + (i + 1));
+      e1.addEventListener('click', function (e) { e.stopPropagation(); exitFull(); openEditor(inf, deck.m, deck.i); });
+      br.appendChild(e1);
+    });
+    st.appendChild(br); return;
+  }
   var info = editTarget(s);
   if (!info) return;
   var b = document.createElement('button');
