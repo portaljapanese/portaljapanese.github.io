@@ -5833,6 +5833,7 @@ function jdLab(it) {
   var c = it.lab || '';
   if (c === 'Kuis per pertemuan') c = /^KQ-N6/.test(it.id) ? (/huruf/i.test(it.judul) ? 'Kana' : 'Vocab') : 'Grammar';
   c = c.replace(/^Kuis /, '').replace(/^Kosakata$/, 'Vocab').replace(/^Grammar & pola kalimat$/, 'Grammar');
+  c = { Kana: 'かな', Vocab: '語彙', Grammar: '文法', Kanji: '漢字', Listening: '聴解', Reading: '読解', Kaiwa: '会話', Ujian: '試験', 'Mock test': '模擬試験' }[c] || c;
   return c ? '[' + c + '] ' : '';
 }
 function jadwalRows(d, keepEmpty) {
@@ -5933,7 +5934,7 @@ function renderJadwal() {
         '<ol class="jd-list">' + pt.items.map(function (it, i) {
           return '<li><button type="button" class="jd-link' + (it.t === 'k' ? ' kuis' : '') + '" data-pt="' + pt.pertemuan + '" data-ix="' + i + '">' +
             '<span class="jd-n">' + (i + 1) + '.</span><span class="jd-tag">' + (it.t === 'k' ? 'Kuis' : 'Materi') + '</span>' +
-            '<span class="jd-jt"><b class="jd-lab">' + esc(jdLab(it)) + '</b>' + esc(it.judul) + '</span>' +
+            '<span class="jd-jt"><b class="jd-lab" lang="ja">' + esc(jdLab(it)) + '</b>' + esc(it.judul) + '</span>' +
             (isDone(it) ? '<span class="jd-ck" role="img" aria-label="Selesai">✅</span>' : '') + '</button></li>';
         }).join('') + '</ol></details>';
     }).join('') : '<p class="empty">Belum ada materi LMS di jadwal ini.</p>');
@@ -5979,7 +5980,7 @@ function renderJadwalEdit(p, d) {
         '<ol class="jd-list jd-drop" data-pt="' + r.pertemuan + '">' + (r.items.length ? r.items.map(function (it, i) {
           return '<li class="jd-ei' + (it.t === 'k' ? ' kuis' : '') + '" data-pt="' + r.pertemuan + '" data-ix="' + i + '">' +
             '<span class="jd-grip" title="Tekan-tahan lalu geser" aria-hidden="true">⠿</span>' +
-            '<span class="jd-tag">' + (it.t === 'k' ? 'Kuis' : 'Materi') + '</span><span class="jd-jt"><b class="jd-lab">' + esc(jdLab(it)) + '</b>' + esc(it.judul) + '</span>' +
+            '<span class="jd-tag">' + (it.t === 'k' ? 'Kuis' : 'Materi') + '</span><span class="jd-jt"><b class="jd-lab" lang="ja">' + esc(jdLab(it)) + '</b>' + esc(it.judul) + '</span>' +
             '<span class="jd-eact"><button type="button" data-mv="up" aria-label="Naik">▲</button><button type="button" data-mv="down" aria-label="Turun">▼</button>' +
             '<select data-to aria-label="Pindah ke pertemuan"><option value="">Pindah ke…</option>' + nos.filter(function (n) { return n !== r.pertemuan; }).map(function (n) {
               return '<option value="' + n + '">Pertemuan ' + n + '</option>'; }).join('') + '</select></span></li>';
