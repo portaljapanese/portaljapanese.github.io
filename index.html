@@ -294,6 +294,10 @@
   .feedback .why { color: var(--text); font-weight: 500; margin-top: 4px; }
   .infoline { font-family: var(--jp); font-weight: 500; color: var(--text); margin-top: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .why { white-space: pre-line; }
+  .why-b { display: grid; gap: 6px; white-space: normal; }
+  .why-b > div { display: grid; grid-template-columns: 1.3em 1fr; gap: 4px; padding: 7px 11px; border-radius: 10px; line-height: 1.55; color: var(--text); background: var(--surface); }
+  .why-b .v { border-left: 4px solid var(--ok); } .why-b .x { border-left: 4px solid var(--bad); }
+  .why-b .v b { color: var(--ok); } .why-b .x b { color: var(--bad); }
   .solo-actions { margin-top: 18px; display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; align-items: center; }
   .say { border: 0; background: var(--accent-soft); color: var(--accent-text); border-radius: 50%; width: 32px; height: 32px; cursor: pointer; font-size: .85rem; flex-shrink: 0; }
   .rev-q { font-family: var(--jp); font-size: 1.05rem; }
@@ -2118,6 +2122,15 @@
         imgs: g.filter(function (u) { return u.kind === 'img'; }).map(function (u) { return u.n; }), auds: g.filter(function (u) { return u.kind === 'audio'; }).length };
     });
   }
+  // pembahasan: baris "✓ …" / "✗ …" tampil sebagai kotak pendek; teks lama tampil seperti biasa
+  function whyHtml(t) {
+    t = String(t || '');
+    if (!/^\s*[✓✗]/m.test(t)) return '<div class="why">' + esc(t) + '</div>';
+    return '<div class="why why-b">' + t.split(/\r?\n/).filter(function (l) { return l.trim(); }).map(function (l) {
+      var m = l.trim().match(/^([✓✗])\s*(.*)$/);
+      return m ? '<div class="' + (m[1] === '✓' ? 'v' : 'x') + '"><b>' + m[1] + '</b><span>' + esc(m[2]) + '</span></div>' : '<p style="margin:0">' + esc(l.trim()) + '</p>';
+    }).join('') + '</div>';
+  }
   function txGrupHtml(it, SAY) {
     if (it.g === 'tabel') {
       var n = it.rows.concat(it.head ? [it.head] : []).reduce(function (a, r) { return Math.max(a, r.length); }, 0);
@@ -2779,7 +2792,7 @@
       return '<div class="feedback ' + (r.benar ? 'ok' : 'no') + '">' + stk(pick(r.benar ? STK.ok : STK.no), 'stk-fb') + (r.benar ? 'Benar!' : 'Belum tepat.') +
           (!r.benar && s.tipe === 'isian' ? ' Jawaban: ' + esc(r.teks_kunci) : '') +
           (r.info ? '<div class="infoline" lang="ja">' + esc(r.info) + (r.baca ? ' <button type="button" class="say" data-say="' + esc(r.baca) + '" aria-label="Dengarkan lagi">🔊</button>' : '') + '</div>' : '') +
-          (r.pembahasan ? '<div class="why">' + esc(r.pembahasan) + '</div>' : '') +
+          (r.pembahasan ? whyHtml(r.pembahasan) : '') +
         '</div>' + skripHtml(r);
     }
     function choicesHtml(s) {
@@ -2917,7 +2930,7 @@
             '<div class="feedback ' + (r.benar ? 'ok' : 'no') + '">' + stk(pick(r.benar ? STK.ok : STK.no), 'stk-fb') + (r.benar ? 'Benar!' : 'Belum tepat.') +
               (!r.benar && s.tipe === 'isian' ? ' Jawaban: ' + esc(r.teks_kunci) : '') +
               (r.info ? '<div class="infoline" lang="ja">' + esc(r.info) + (r.baca ? ' <button type="button" class="say" data-say="' + esc(r.baca) + '" aria-label="Dengarkan lagi">🔊</button>' : '') + '</div>' : '') +
-              (r.pembahasan ? '<div class="why">' + esc(r.pembahasan) + '</div>' : '') +
+              (r.pembahasan ? whyHtml(r.pembahasan) : '') +
             '</div>' + skripHtml(r) + '<div class="solo-actions"><button class="btn" type="button" id="next">' + (queue.length ? 'Lanjut →' : 'Lihat hasil') + '</button></div>';
           meta();
           bindMedia(document.getElementById('fb'), false);
@@ -2983,7 +2996,7 @@
           (detail && !h.benar ? ' · jawaban benar: ' + (h.kunci ? opsi(h, h.kunci, h.teks_kunci) : '<strong>' + optText(h.teks_kunci) + '</strong>') : '') + '</div>' +
           (detail ? daftar(h) : '') +
           (detail && h.info ? '<div class="why" lang="ja">' + esc(h.info) + '</div>' : '') +
-          (detail && h.pembahasan ? '<div class="why">' + esc(h.pembahasan) + '</div>' : '') +
+          (detail && h.pembahasan ? whyHtml(h.pembahasan) : '') +
           (detail && (h.skrip || h.audio) ? '<details class="rev-sk"><summary>Skrip & audio</summary>' + skripHtml(h) + '</details>' : '') +
           '</div>';
       }).join('') +
@@ -4432,7 +4445,7 @@
           (x.kunci ? '<div class="sim-ansline ' + (x.benar ? 'ok' : 'ng') + '">Soal no. ' + esc(x.no) + ' — jawabanmu: ' + (x.dipilih ? simOptNo(x.dipilih) : '<i>tidak dijawab</i>') + ' · jawaban benar: ' + simOptNo(x.kunci) + (x.benar ? ' ✅' : ' ❌') + '</div>' : (x.dipilih ? '' : '<p class="sim-kosong">Tidak dijawab</p>')) +
           '<div class="sim-ch">' + ch + '</div>' +
           (x.info ? '<div class="why" lang="ja">' + esc(x.info) + '</div>' : '') +
-          (x.pembahasan ? '<div class="sim-pb"><div class="sim-pb-h">Pembahasan</div><div class="why">' + esc(x.pembahasan) + '</div></div>' : '') +
+          (x.pembahasan ? '<div class="sim-pb"><div class="sim-pb-h">Pembahasan</div>' + whyHtml(x.pembahasan) + '</div>' : '') +
           (x.skrip || x.audio ? skripHtml(x) : '') +
           '</div></section>';
       }).join('') : '<p class="muted">Semua soal di section ini benar. 🎉</p>');
@@ -5218,7 +5231,7 @@
         document.getElementById('fb').innerHTML = '<div class="feedback ' + (ok ? 'ok' : 'no') + '">' + stk(pick(ok ? STK.ok : STK.no), 'stk-fb') + (ok ? 'Benar!' : 'Belum tepat.') +
           (!ok && kunci ? ' Jawaban: ' + esc(kunci) : '') +
           (info[0] ? '<div class="infoline" lang="ja">' + esc(info[0]) + (q.baca ? ' <button type="button" class="say" data-say="' + esc(q.baca) + '" aria-label="Dengarkan">🔊</button>' : '') + '</div>' : '') +
-          (why ? '<div class="why">' + esc(why) + '</div>' : '') + '</div>' +
+          (why ? whyHtml(why) : '') + '</div>' +
           '<div class="solo-actions">' + (q.key ? '<button type="button" class="chipbtn" id="hafalBtn">Sudah hafal, jangan tampilkan lagi</button>' : '') + '<button class="btn" type="button" id="next">' + (i + 1 < qs.length ? 'Lanjut →' : 'Lihat hasil') + '</button></div>';
         if (q.baca) speak(q.baca);
         var hb = document.getElementById('hafalBtn');
