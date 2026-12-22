@@ -504,6 +504,26 @@
   .tx-h + .tx-imgs .tx-img img { max-height: 40cqw; }
   .tx-au { display: flex; flex-direction: column; gap: .5cqw; align-items: flex-start; }
   .tx-cap { font-size: 1.6cqw; color: var(--muted); font-weight: 600; }
+  .tx-tb { width: 100%; border-collapse: separate; border-spacing: 0 .7cqw; font-family: var(--jp); font-size: 2.4cqw; line-height: 1.45; }
+  .tx-tb th { text-align: left; font-size: .8em; font-weight: 700; color: var(--muted); padding: 0 1.3cqw; }
+  .tx-tb td { background: var(--surface-2); padding: .9cqw 1.3cqw; vertical-align: middle; white-space: normal; border: 0; }
+  .tx-tb td:first-child { border-radius: 1.2cqw 0 0 1.2cqw; font-weight: 700; }
+  .tx-tb td:last-child { border-radius: 0 1.2cqw 1.2cqw 0; }
+  .tx-tb td.hs { background: var(--accent-soft); color: var(--accent-text); font-weight: 800; }
+  .tx-lk { display: flex; flex-direction: column; font-size: 2.4cqw; line-height: 1.45; }
+  .tx-lkr { display: grid; grid-template-columns: minmax(0, 1.7fr) 6.5cqw minmax(0, 1fr); gap: 1.2cqw; align-items: center; }
+  .tx-lkq { background: var(--surface-2); border-radius: 1.2cqw; padding: 1cqw 1.4cqw; font-weight: 600; }
+  .tx-lkh { background: var(--accent-soft); color: var(--accent-text); border-radius: 1.2cqw; padding: 1cqw 1.4cqw; font-weight: 800; text-align: center; }
+  .tx-lky { font-size: .85em; font-weight: 700; color: var(--ok); white-space: nowrap; text-align: center; }
+  .tx-lkn { font-size: .8em; font-weight: 700; color: var(--muted); padding: .3cqw 0 .3cqw 1.8cqw; }
+  .tx-bd { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6cqw; }
+  .tx-bdk { display: flex; flex-direction: column; align-items: flex-start; gap: .5cqw; background: var(--surface-2); border-top: .6cqw solid var(--teal); border-radius: 1.2cqw; padding: 1.3cqw 1.6cqw; min-width: 0; }
+  .tx-bdk:nth-child(even) { border-top-color: var(--coral); }
+  .tx-lkq, .tx-tb td, .tx-bdk .tx-jp { word-break: keep-all; overflow-wrap: anywhere; }
+  .tx2 .tx-tb td.sy { width: 1%; padding-top: .3cqw; padding-bottom: .3cqw; }
+  .tx2 .tx-tb .say2 { width: 3.6cqw; height: 3.6cqw; }
+  .tx-bdt { font-size: 2.3cqw; font-weight: 800; }
+  .tx-bdn { font-size: 2.1cqw; font-weight: 700; line-height: 1.5; margin-top: .4cqw; }
   .tx-au .q-audio { margin: 0; width: 100%; }
 
   /* efek muncul */
@@ -594,6 +614,22 @@
     .tx2 .tx-card, .tx2 .tx-rumus, .tx2 .tx-salah, .tx2 .tx-note, .tx2 .tx-tip, .tx-q { border-radius: 2.6cqw; padding: min(2.6cqw, 1.4cqh) min(3.4cqw, 1.9cqh); }
     .tx-img { flex-basis: 100%; } .tx-img img { max-height: 46cqh; }
     .tx-cap { font-size: min(3.4cqw, 1.9cqh); }
+    .tx-tb, .tx-lk { font-size: min(4.1cqw, 2.35cqh); }
+    .tx-tb { border-spacing: 0 min(1.4cqw, .8cqh); }
+    .tx-tb td, .tx-tb th { padding: min(2cqw, 1.1cqh) 2cqw; }
+    .tx-tb.tx-tbk, .tx-tb.tx-tbk tbody { display: block; } .tx-tb.tx-tbk thead { display: none; }
+    .tx-tb.tx-tbk tr { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto; align-items: center; column-gap: 2cqw; background: var(--surface-2); border-radius: 2.6cqw; padding: min(1.8cqw, 1cqh) 2.6cqw; margin-top: min(1.6cqw, .9cqh); }
+    .tx2 .tx-tb.tx-tbk td { background: none; padding: 0; width: auto; grid-column: 2; grid-row: 1 / 3; font-size: .9em; }
+    .tx2 .tx-tb.tx-tbk td:first-child { grid-column: 1; grid-row: 1; font-size: 1em; } .tx2 .tx-tb.tx-tbk td.hs { grid-column: 1; grid-row: 2; font-size: .85em; font-weight: 600; }
+    .tx2 .tx-tb.tx-tbk td.sy { grid-column: 3; }
+    .tx-tb .say2 svg, .tx-bdk .say2 svg { width: min(4.6cqw, 2.5cqh); height: min(4.6cqw, 2.5cqh); }
+    .tx-lkr { gap: 1.8cqw; grid-template-columns: minmax(0, 1.7fr) 11cqw minmax(0, 1fr); }
+    .tx2 .tx-tb td.sy { padding: 0 1.4cqw 0 0; } .tx2 .tx-tb .say2 { width: min(7.4cqw, 4cqh); height: min(7.4cqw, 4cqh); }
+    .tx-lkq, .tx-lkh { border-radius: 2.6cqw; padding: min(2.4cqw, 1.3cqh) 2.4cqw; }
+    .tx-lkn { padding: .4cqh 0 .4cqh 3cqw; }
+    .tx-bd { grid-template-columns: 1fr; gap: 1.4cqh; }
+    .tx-bdk { border-top-width: 1.2cqw; border-radius: 2.6cqw; padding: min(2.8cqw, 1.5cqh) 3.4cqw; }
+    .tx-bdt { font-size: min(4.3cqw, 2.4cqh); } .tx-bdn { font-size: min(4cqw, 2.2cqh); }
     .end { gap: 2.4cqh; }
     .end-t { font-size: min(9.6cqw, 5.4cqh); }
     .end-s { font-size: min(4.4cqw, 2.5cqh); }
@@ -1908,6 +1944,43 @@
     try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
   }
 
+  // "- Tabel: a | b | c", "- Judul tabel: …", "- Langkah: tanya | hasil", "- Banding: judul | 日本語 | romaji | arti | catatan"
+  // Baris sejenis yang berurutan digabung jadi satu tabel / bagan / pasangan kotak.
+  function txGrup(items) {
+    var out = [], cur = null;
+    items.forEach(function (it) {
+      var m = it.kind === 'p' ? String(it.t).match(/^(Tabel|Judul tabel|Langkah|Banding)\s*:\s*(.+)$/i) : null;
+      if (!m) { cur = null; out.push(it); return; }
+      var w = m[1].toLowerCase(), jd = w === 'judul tabel', g = jd ? 'tabel' : w;
+      if (!cur || cur.g !== g || jd) { cur = { kind: 'grup', g: g, head: null, rows: [] }; out.push(cur); }
+      var sel = m[2].split('|').map(function (x) { return x.trim(); });
+      if (jd) cur.head = sel; else cur.rows.push(sel);
+    });
+    return out;
+  }
+  function txGrupHtml(it, SAY) {
+    if (it.g === 'tabel') {
+      var n = it.rows.concat(it.head ? [it.head] : []).reduce(function (a, r) { return Math.max(a, r.length); }, 0);
+      // kolom 1 日本語 + kolom 2 romaji = daftar kata -> beri tombol suara
+      var kata = it.rows.every(function (r) { return /[぀-ヿ]/.test(r[0]) && /^[a-z]/i.test(r[1] || '') && !/[぀-ヿ]/.test(r[1]); });
+      function pad(r) { r = r.slice(); while (r.length < n) r.push(''); return r; }
+      return '<table class="tx-tb' + (kata ? ' tx-tbk' : '') + '">' + (it.head ? '<thead><tr>' + pad(it.head).map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + (kata ? '<th></th>' : '') + '</tr></thead>' : '') +
+        '<tbody>' + it.rows.map(function (r) { return '<tr>' + pad(r).map(function (c, i) { return '<td' + (i === 1 ? ' class="hs"' : '') + '>' + esc(c) + '</td>'; }).join('') + (kata ? '<td class="sy"><button type="button" class="say2" data-say="' + esc(r[0].replace(/\s*\(.*?\)/g, '')) + '" aria-label="Dengarkan">' + SAY + '</button></td>' : '') + '</tr>'; }).join('') + '</tbody></table>';
+    }
+    if (it.g === 'langkah') {
+      return '<div class="tx-lk">' + it.rows.map(function (r, i) {
+        var akhir = i === it.rows.length - 1;
+        return '<div class="tx-lkr"><span class="tx-lkq">' + esc(r[0]) + '</span><span class="tx-lky">' + (akhir ? '→' : 'ya →') + '</span><span class="tx-lkh">' + esc(r[1] || '') + '</span></div>' +
+          (akhir ? '' : '<div class="tx-lkn">↓ bukan</div>');
+      }).join('') + '</div>';
+    }
+    return '<div class="tx-bd">' + it.rows.map(function (r) {
+      return '<div class="tx-bdk"><span class="tx-bdt">' + esc(r[0]) + '</span>' +
+        (r[1] ? '<span class="tx-jp" lang="ja">' + esc(r[1]) + '</span>' : '') + (r[2] ? '<span class="tx-r">' + esc(r[2]) + '</span>' : '') +
+        (r[3] ? '<span class="tx-a">' + esc(r[3]) + '</span>' : '') + (r[4] ? '<span class="tx-bdn">' + esc(r[4]) + '</span>' : '') +
+        (/[぀-ヿ一-鿿]/.test(r[1] || '') ? '<button type="button" class="say2" data-say="' + esc(r[1]) + '" aria-label="Dengarkan">' + SAY + '</button>' : '') + '</div>';
+    }).join('') + '</div>';
+  }
   function renderSlide(full) {
     var s = deck.slides[deck.i], st = document.getElementById('stage'), m = deck.m;
     var html = '';
@@ -1946,10 +2019,11 @@
         if (/^Tips?\b/i.test(t)) return '<div class="tx-tip">' + e + '</div>';
         return '<p class="tx-p">' + e + '</p>';
       }
-      var items = s.items && s.items.length ? s.items : [];
+      var items = txGrup(s.items && s.items.length ? s.items : []);
       html = '<div class="sl tx tx2">' + (s.title ? '<div class="tx-h">' + esc(s.title) + '</div>' : '') +
         items.map(function (it) {
           if (it.kind === 'p') return para(it.t);
+          if (it.kind === 'grup') return txGrupHtml(it, SAY);
           if (it.kind === 'audio') return '<div class="tx-au"><div class="q-audio" data-audio="' + esc(it.n) + '"><button type="button" class="btn alt q-play" disabled>Memuat audio…</button><span class="q-a-note"></span></div>' + (it.cap ? '<span class="tx-cap">' + esc(it.cap) + '</span>' : '') + '</div>';
         if (it.kind === 'img') return '<div class="tx-imgs"><div class="tx-img" data-img="' + esc(it.n) + '"><span class="muted">Memuat gambar…</span></div></div>';
           if (it.kind === 'q') return '<div class="tx-q"><span class="tx-qq" lang="ja">' + esc(it.q) + '</span><span class="tx-ans" lang="ja">' + esc(it.ans) + '</span></div>';
@@ -5814,7 +5888,7 @@ function edMediaRow(it, kind) {
 }
 function edItemHtml(it, i) {
   var body = '';
-  if (it.kind === 'p') body = '<textarea class="ed-ta" data-f="t" rows="2" placeholder="Tulis penjelasan. Awali dengan &quot;Rumus&quot;, &quot;PENTING&quot;, &quot;Tips&quot; atau ✗ untuk kotak berwarna.">' + esc(it.t || '') + '</textarea>';
+  if (it.kind === 'p') body = '<textarea class="ed-ta" data-f="t" rows="2" placeholder="Tulis penjelasan. Awali dengan &quot;Rumus&quot;, &quot;PENTING&quot;, &quot;Tips&quot; atau ✗ untuk kotak berwarna. Tabel: a | b | c · Langkah: tanya | hasil · Banding: judul | 日本語 | romaji | arti | catatan">' + esc(it.t || '') + '</textarea>';
   else if (it.kind === 'ex') body = '<div class="ed-g3">' + edIn('jp', it.jp, '日本語') + edIn('r', it.r, 'bacaan / romaji') + edIn('a', it.a, 'arti') + '</div>';
   else if (it.kind === 'q') body = '<div class="ed-g2">' + edIn('q', it.q, 'soal') + edIn('ans', it.ans, 'jawaban') + '</div>';
   else if (it.kind === 'img') body = edMediaRow(it, 'img');
