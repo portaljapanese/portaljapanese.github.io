@@ -270,6 +270,8 @@
   .opt input:checked + span { border-color: var(--accent); background: var(--accent-soft); }
   .opt input:focus-visible + span { outline: 3px solid var(--cyan); outline-offset: 2px; }
   .submit-bar { position: sticky; bottom: 0; background: var(--bg); padding: 12px 0; display: flex; align-items: center; gap: 14px; border-top: 1px solid var(--border); }
+  /* ruang kosong di bawah soal supaya bisa digeser ke tengah layar */
+  #solo, #quizForm { margin-bottom: 45vh; }
   .submit-bar .count { color: var(--muted); font-weight: 600; }
   @media (max-width: 720px) { .submit-bar { bottom: 70px; } }
   input.isian { width: 100%; padding: 11px 13px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); margin-top: 12px; font-size: 1.15rem; background: var(--surface); color: var(--text); }
@@ -1696,7 +1698,6 @@
         return '<article class="qcard' + (habis ? ' over' : '') + (guru && k.nonaktif ? ' hid' : '') + '">' +
             '<div class="qscore' + (sc === null ? ' none' : sc >= 80 ? ' hi' : sc >= 50 ? ' mid' : ' lo') + '">' + (sc === null ? '<b>–</b><small>belum</small>' : '<b>' + sc + '</b><small>terbaik</small>') + '</div>' +
             '<div class="qbody"><h3>' + esc(k.judul) + '</h3>' +
-              (k.deskripsi ? '<p>' + esc(k.deskripsi) + '</p>' : '') +
               '<p class="qmeta">' + k.jumlah_soal + ' soal' + (guru && k.tersembunyi ? ' (+' + k.tersembunyi + ' disembunyikan)' : '') + '. ' + sisa + (guru ? '. ' + esc(k.kelas) : '') + '</p>' +
               (guru ? '<button type="button" class="mu-sw' + (k.anti ? ' on' : '') + '" data-mu="' + esc(k.kuis_id) + '" aria-pressed="' + !!k.anti + '" title="Mode ujian: tidak boleh pindah tab/aplikasi, klik kanan & salin diblokir">Mode ujian: ' + (k.anti ? 'ON' : 'OFF') + '</button>' +
                 '<button type="button" class="mu-sw vis-sw ' + (k.nonaktif ? 'off' : 'on2') + '" data-vis="' + esc(k.kuis_id) + '" data-on="' + (k.nonaktif ? '0' : '1') + '" title="Tampilkan / sembunyikan kuis ini dari murid">' + (k.nonaktif ? '🙈 Disembunyikan dari murid' : '👁 Tampil untuk murid') + '</button>' +
@@ -2826,7 +2827,7 @@
   function quizHeader(k) {
     return '<button class="back" type="button" id="back">' + (state.flow ? '← Kembali ke jadwal' : '← Kembali ke daftar kuis') + '</button>' +
       '<h1>' + esc(k.judul) + '</h1>' +
-      '<p class="sub">' + (k.deskripsi ? esc(k.deskripsi) + ' ' : '') + 'Percobaan ke-' + k.percobaan_ke + (k.maks ? ' dari ' + k.maks : '') + '.</p>' +
+      '<p class="sub">' + 'Percobaan ke-' + k.percobaan_ke + (k.maks ? ' dari ' + k.maks : '') + '.</p>' +
       (k.anti && k.anti.aktif ? '<div class="exam-bar" id="examBar" role="status"></div>' : '');
   }
 
@@ -13810,7 +13811,8 @@ html.ar-lmg-on,html.ar-lmg-on body{overflow:hidden!important}
 .ar-lmg #arStage>.ar-ring{flex:none;border-radius:0}
 .ar-lmg #arStage>.ar-row,.ar-lmg #arEx{display:none}
 .ar-lmg #arStage>#arQ,.ar-lmg #arStage>.ar-lmb,.ar-lmg #arStage>.ar-lmrot{margin-left:8px;margin-right:8px}
-.ar-lmg #arQ{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;margin-top:6px;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+.ar-lmg #arQ{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;margin-top:6px;padding-bottom:40vh}
+#arRoom:not(.ar-lmg){padding-bottom:45vh}
 .ar-lmg .ar-lmrole{font-size:13px;padding:4px 8px;margin:0 0 6px}
 .ar-lmg .ar-qt{font-size:clamp(17px,4.6vw,22px);margin:4px 0 6px;line-height:1.35}
 .ar-lmg .ar-opts{gap:6px;margin-top:6px;grid-template-columns:1fr 1fr}
