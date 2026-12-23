@@ -54,7 +54,7 @@ body.kol{background:var(--dinding)}
 <canvas id="c" role="img" aria-label="Meja domino"></canvas>
 <section id="bawah"><div id="rak"></div>
 <div id="aksi"><button class="u" id="sentil" type="button" hidden>Dorong</button><button class="u" id="lanjut" type="button" hidden>Lanjut</button><button class="k" id="latarB" type="button" hidden>Jadikan latar</button><button class="k" id="baca" type="button">Cara baca</button></div></section>
-<section id="kol" hidden><div class="kpl"><h2>Koleksi</h2><button id="tutup" class="x" type="button">Keluar</button></div><div id="bagian"></div><p id="jml"></p><div id="dinding"></div></section>
+<section id="kol" hidden><div class="kpl"><h2>Koleksi</h2><button id="tutup" class="x" type="button">Keluar</button></div><div id="bagian"></div><p id="jml"></p><div id="dinding"></div><p id="cek" hidden></p></section>
 <script>if(parent===window||!parent.SG_DOMINO)location.replace("/")</script>
 <script src="jendela.js"></script>
 <script src="soal.js"></script>
@@ -74,18 +74,18 @@ const acakDari=n=>()=>(n=(n*16807)%2147483647)/2147483647;
 function rr(q,a,b,w,h,r){q.beginPath();q.roundRect?q.roundRect(a,b,w,h,r):q.rect(a,b,w,h)}
 
 /* ---------- suara ---------- */
-let A=null,der,bus,hening=null;const KERAS=2.6;
+let A=null,der,bus,hening=null,galat='';const KERAS=2.6;
 // iPhone: suara web ikut mati kalau tombol senyap aktif. Minta diperlakukan seperti pemutar musik; Audio kosong diputar terus sebagai cadangan.
 function sesi(){const iOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
  try{if(navigator.audioSession){navigator.audioSession.type='playback'}}catch(e){}
  try{if(parent!==window&&parent.navigator.audioSession)parent.navigator.audioSession.type='playback'}catch(e){}
- if(!iOS)return;const n=4000,b=new Uint8Array(44+n),v=new DataView(b.buffer),t=(o,x)=>[...x].forEach((c,i)=>b[o+i]=c.charCodeAt(0));t(0,'RIFF');v.setUint32(4,36+n,true);t(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);t(36,'data');v.setUint32(40,n,true);b.fill(128,44);
- hening=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));hening.loop=true;hening.setAttribute('playsinline','')}
+ if(!iOS)return;const sr=44100,n=sr*2,b=new Uint8Array(44+n),v=new DataView(b.buffer),t=(o,x)=>[...x].forEach((c,i)=>b[o+i]=c.charCodeAt(0));t(0,'RIFF');v.setUint32(4,36+n,true);t(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);t(36,'data');v.setUint32(40,n,true);
+ let z='';for(let i=0;i<b.length;i+=8192)z+=String.fromCharCode.apply(null,b.subarray(i,i+8192));hening=document.createElement('audio');hening.src='data:audio/wav;base64,'+btoa(z);hening.preload='auto';hening.setAttribute('x-webkit-airplay','deny');hening.loop=true;hening.setAttribute('playsinline','')}
 document.addEventListener('visibilitychange',()=>{if(!A)return;if(document.hidden){hening&&hening.pause();A.suspend().catch(()=>{})}else if(suara){A.resume().catch(()=>{});hening&&hening.play().catch(()=>{})}});
-function audio(){if(!suara)return null;if(!A){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;A=new C();const sr=A.sampleRate;der=A.createBuffer(1,sr*.05,sr);const d=der.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/(sr*.005));
+function audio(){if(!suara)return null;if(!A){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;sesi();A=new C();const sr=A.sampleRate;der=A.createBuffer(1,sr*.05,sr);const d=der.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/(sr*.005));
  const ir=A.createBuffer(2,sr*1.1,sr);for(let k=0;k<2;k++){const e=ir.getChannelData(k);for(let i=0;i<e.length;i++)e[i]=(Math.random()*2-1)*Math.exp(-i/(sr*.2))}
- bus=A.createGain();const cp=A.createDynamicsCompressor(),cv=A.createConvolver(),wet=A.createGain();cv.buffer=ir;wet.gain.value=.16;bus.connect(cp);bus.connect(cv).connect(wet).connect(cp);const kuat=A.createGain(),batasi=A.createDynamicsCompressor();kuat.gain.value=KERAS;batasi.threshold.value=-3;batasi.knee.value=0;batasi.ratio.value=20;batasi.attack.value=.001;batasi.release.value=.08;cp.connect(kuat).connect(batasi).connect(A.destination);sesi()}
- if(A.state!=='running')A.resume().catch(()=>{});if(hening&&hening.paused)hening.play().catch(()=>{});return A}
+ bus=A.createGain();const cp=A.createDynamicsCompressor(),cv=A.createConvolver(),wet=A.createGain();cv.buffer=ir;wet.gain.value=.16;bus.connect(cp);bus.connect(cv).connect(wet).connect(cp);const kuat=A.createGain(),batasi=A.createDynamicsCompressor();kuat.gain.value=KERAS;batasi.threshold.value=-3;batasi.knee.value=0;batasi.ratio.value=20;batasi.attack.value=.001;batasi.release.value=.08;cp.connect(kuat).connect(batasi).connect(A.destination)}
+ if(A.state!=='running')A.resume().catch(()=>{});if(hening&&hening.paused)hening.play().then(()=>{galat=''}).catch(e=>{galat=e.name});return A}
 function nada(f,g,d){const a=audio();if(!a)return;const o=a.createOscillator(),v=a.createGain(),n=a.currentTime;o.frequency.value=f;v.gain.setValueAtTime(0,n);v.gain.linearRampToValueAtTime(g,n+.002);v.gain.exponentialRampToValueAtTime(.0001,n+d);o.connect(v).connect(bus);o.start(n);o.stop(n+d+.02)}
 function tak(f,g=.22){const a=audio();if(!a)return;const s=a.createBufferSource(),b=a.createBiquadFilter(),v=a.createGain();s.buffer=der;b.type='bandpass';const z=bahan.b;f*=z.m;b.frequency.value=Math.min(9000,f*2.3);b.Q.value=1.1;v.gain.value=g*z.n;s.connect(b).connect(v).connect(bus);s.start();const j=wave&&wave.jalan?Math.min(z.d,.16):z.d;nada(f,g*(z.d>.3?.6:1),j);nada(f*.5,g*.4,.07);nada(f*z.p,g*z.g*.6,j*.6)}
 function orin(){[[523,.13,4.2],[524.6,.09,4],[1417,.05,2.4],[1421,.03,2.2],[2700,.02,1]].forEach(p=>nada(...p))}
@@ -272,6 +272,7 @@ function gelombang(dt){let hidup=false;
 
 pakaiBahan(0);
 const segar=()=>{spr={};mode==='koleksi'?0:mode==='buka'?gambarBuka():mode==='akhir'?lapangan():gambar()},ro=new ResizeObserver(()=>{if(mode!=='koleksi'&&cv.clientWidth&&cv.clientWidth!==W){ukur();segar()}});ro.observe(cv);
+if(PORTAL.guru){const c=$('cek');c.hidden=false;c.textContent='Cek suara (hanya guru)';c.style.cssText='text-align:center;padding:14px;font-size:.85rem;opacity:.75;text-decoration:underline';c.onclick=()=>{suara=true;tak(420);orin();setTimeout(()=>{c.textContent='Versi '+(location.search.slice(3)||'-')+' · mesin '+(A?A.state:'-')+' · sesi '+(navigator.audioSession?navigator.audioSession.type:'tidak ada')+' · cadangan '+(hening?(hening.paused?'mati '+galat:'jalan'):'-')},700)}}
 koleksi();
 }
 </script>
