@@ -3121,6 +3121,8 @@
   }
 
   function showResult(r, kq) {
+    flowDariLuar();
+    var keJadwal = state.flow && !state.flow.luar;
     // urutan pilihan seperti yang tampil saat mengerjakan (bisa diacak) → label A–D yang sama di pembahasan
     var urut = {};
     ((kq && kq.soal) || []).forEach(function (s) { urut[String(s.no)] = (s.pilihan || []).map(function (o) { return o.huruf; }); });
@@ -3163,14 +3165,14 @@
           (detail && (h.skrip || h.audio) ? '<details class="rev-sk"><summary>Skrip & audio</summary>' + skripHtml(h) + '</details>' : '') +
           '</div>';
       }).join('') +
-      (flowPos() ? '<div class="next-box">' + nextBtnHtml(false) + '<button class="btn alt" type="button" id="done">Kembali ke jadwal</button></div>' : '<p style="margin-top:24px"><button class="btn" type="button" id="done">Kembali ke daftar kuis</button></p>');
+      (flowPos() ? '<div class="next-box">' + nextBtnHtml(false) + '<button class="btn alt" type="button" id="done">' + (keJadwal ? 'Kembali ke jadwal' : 'Kembali ke daftar kuis') + '</button></div>' : '<p style="margin-top:24px"><button class="btn" type="button" id="done">Kembali ke daftar kuis</button></p>');
     app.innerHTML = html;
     app.querySelectorAll('.rev > .q-img[data-img]').forEach(function (el) {
       loadMedia(el.getAttribute('data-img')).then(function (uri) { el.innerHTML = '<img src="' + uri + '" alt="Gambar soal">'; })
         .catch(function (e) { el.innerHTML = '<span class="error">' + esc(e.message) + '</span>'; });
     });
     window.scrollTo(0, 0);
-    document.getElementById('done').addEventListener('click', function () { showDashboard(state.flow ? 'jadwal' : 'kuis'); });
+    document.getElementById('done').addEventListener('click', function () { showDashboard(keJadwal ? 'jadwal' : 'kuis'); });
   bindNext(app);
     app.querySelectorAll('details.rev-sk').forEach(function (d) {
       d.addEventListener('toggle', function () { if (d.open && !d._b) { d._b = 1; bindMedia(d, false); } });
@@ -5878,16 +5880,44 @@ function flowPos() {
   var f = state.flow, c = state.curItem;
   if (!f || !c) return null;
   for (var i = 0; i < f.items.length; i++) {
-    if (f.items[i].t === c.t && f.items[i].id === c.id) return { i: i, next: f.items[i + 1] || null };
+    if (f.items[i].t === c.t && f.items[i].id === c.id) {
+      if (f.items[i + 1]) return { i: i, next: f.items[i + 1], pt: null };
+      // bahasan terakhir di pertemuan ini: sambung ke bahasan pertama pertemuan berikutnya
+      var L = f.list || [], pt = null;
+      for (var j = 0; j < L.length; j++) if (L[j].pertemuan === f.pertemuan) { pt = L[j + 1] || null; break; }
+      return { i: i, next: pt ? pt.items[0] : null, pt: pt };
+    }
   }
   return null;
+}
+/* Kuis dibuka dari tab Kuis / Materi: cari letaknya di jadwal supaya tetap bisa lanjut ke bahasan berikutnya */
+function flowDariLuar() {
+  var c = state.curItem, d = state.kur, asal = state.prog, hasil = null;
+  if (state.flow || !c || !d || !d.rows || !state.dash) return;
+  var progs = asal ? [asal] : [];
+  d.rows.forEach(function (r) { if (progs.indexOf(r.program) === -1) progs.push(r.program); });
+  progs.some(function (pr) {
+    state.prog = pr;
+    var list = jadwalRows(d);
+    return list.some(function (pt) {
+      return pt.items.some(function (it, ix) {
+        if (it.t !== c.t || it.id !== c.id) return false;
+        hasil = { prog: pr, pertemuan: pt.pertemuan, items: pt.items, ix: ix, list: list, luar: true };
+        return true;
+      });
+    });
+  });
+  state.prog = asal;
+  state.flow = hasil;
+  var p = flowPos();
+  if (!p || !p.next) state.flow = null;
 }
 function nextBtnHtml(withBack) {
   var p = flowPos();
   if (!p) return '';
-  if (p.next) return '<span class="next-lbl">Berikutnya: ' + (p.next.t === 'k' ? 'Kuis' : 'Materi') + ' — ' + esc(jdLab(p.next) + p.next.judul) + '</span>' +
-    '<button type="button" class="btn" data-next="1">Lanjut ke bahasan berikutnya ▶</button>';
-  return '<span class="next-lbl">Ini bahasan terakhir di Pertemuan ' + esc(state.flow.pertemuan) + '.</span>' +
+  if (p.next) return '<span class="next-lbl">Berikutnya: ' + (p.pt ? 'Pertemuan ' + esc(p.pt.pertemuan) + ' · ' : '') + (p.next.t === 'k' ? 'Kuis' : 'Materi') + ' — ' + esc(jdLab(p.next) + p.next.judul) + '</span>' +
+    '<button type="button" class="btn" data-next="1">' + (p.pt ? 'Lanjut ke Pertemuan ' + esc(p.pt.pertemuan) : 'Lanjut ke bahasan berikutnya') + ' ▶</button>';
+  return '<span class="next-lbl">Ini bahasan terakhir di jadwal ' + esc(state.flow.prog) + '.</span>' +
     (withBack ? '<button type="button" class="btn" data-next="1">Kembali ke jadwal</button>' : '');
 }
 function bindNext(root) {
@@ -5898,11 +5928,14 @@ function goNext() {
   if (typeof exitFull === 'function') exitFull();
   deck = null; guardStop();
   if (!p || !p.next) { showDashboard('jadwal'); return; }
+  state.prog = state.flow.prog; state.flow.luar = false;
+  if (p.pt) { openFlow(p.pt, 0, state.flow.list); return; }
   state.flow.ix = p.i + 1;
   if (p.next.t === 'm') openMateri(p.next.id); else startKuis(p.next.id);
 }
-function openFlow(pt, ix) {
-  state.flow = { prog: state.prog, pertemuan: pt.pertemuan, items: pt.items, ix: ix };
+function openFlow(pt, ix, list) {
+  state.flow = { prog: state.prog, pertemuan: pt.pertemuan, items: pt.items, ix: ix, list: list };
+  state.jdOpen = state.jdOpen || {};
   state.jdOpen[state.prog + '#' + pt.pertemuan] = true;
   var it = pt.items[ix];
   if (it.t === 'm') openMateri(it.id); else startKuis(it.id);
@@ -5951,7 +5984,7 @@ function renderJadwal() {
     p.querySelectorAll('[data-ix]').forEach(function (b) {
       b.addEventListener('click', function () {
         var no = Number(b.getAttribute('data-pt')), pt = list.filter(function (x) { return x.pertemuan === no; })[0];
-        if (pt) openFlow(pt, Number(b.getAttribute('data-ix')));
+        if (pt) openFlow(pt, Number(b.getAttribute('data-ix')), list);
       });
     });
   }).catch(function (e) { p.innerHTML = '<p class="error">' + esc(e.message) + '</p>'; });
