@@ -62,7 +62,7 @@ body.kol{background:var(--dinding)}
 {
 // Soal ada di soal.js: tiap level 10 kalimat [arti, balok, cara baca, urutan lain yang juga benar]. Sekali main 5 kalimat.
 let SOAL=[],pilih=[],ingat={};
-const JD=JENDELA.data,POLA=JENDELA.pola,BAGIAN=[['N5','N5'],['N4','N4'],['N3','N3']],LIM=.86,TAU=Math.PI*2,$=i=>document.getElementById(i),cv=$('c'),x=cv.getContext('2d'),F='"Klee One","Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif';
+const JD=JENDELA.data,POLA=JENDELA.pola,BAGIAN=[['N5','N5'],['N4','N4'],['N3','N3'],['N2','N2']],LIM=.86,TAU=Math.PI*2,$=i=>document.getElementById(i),cv=$('c'),x=cv.getContext('2d'),F='"Klee One","Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif';
 const tenang=matchMedia('(prefers-reduced-motion:reduce)').matches,jepit=(v,a,b)=>Math.max(a,Math.min(b,v));
 let soalSalah=false,W=0,H=0,dpr=1,geo={},no=0,slot=[],acak=[],mode='susun',salah=-1,baca=false,suara=true,raf=0,last=0,wave=null,goyang=0,bel=0,lama=0,batas=0,latar=null,spr={},ubin=null,keping=[],cam={z:1,x:0,y:0},G=25,lv=0,bag='N5',salahN=0,lompat=false,pakai=null,buka=null,punya={};
 // jembatan ke Portal: nama murid, progres dari sheet GameProgres, dan simpan

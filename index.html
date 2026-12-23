@@ -14881,8 +14881,8 @@ function sgEnd(win) {
    Progres di sheet GameProgres, satu baris per 20 level: level = level berikutnya yang terbuka,
    skor = tanda bingkai emas (1 angka biner per level; 20 level per baris karena server membatasi skor 1e7).
    Kalimat yang sudah keluar & latar pilihan disimpan di perangkat. */
-var SD_BAG = { N5: [0, 25], N4: [25, 34], N3: [59, 54] };   // nomor awal di jendela.js, jumlah level
-var SD_BARIS = [['domino-N5', 'N5', 0, 20], ['domino-N5b', 'N5', 20, 5], ['domino-N4', 'N4', 0, 20], ['domino-N4b', 'N4', 20, 14], ['domino-N3', 'N3', 0, 20], ['domino-N3b', 'N3', 20, 20], ['domino-N3c', 'N3', 40, 14]];
+var SD_BAG = { N5: [0, 25], N4: [25, 34], N3: [59, 54], N2: [113, 54] };   // nomor awal di jendela.js, jumlah level
+var SD_BARIS = [['domino-N5', 'N5', 0, 20], ['domino-N5b', 'N5', 20, 5], ['domino-N4', 'N4', 0, 20], ['domino-N4b', 'N4', 20, 14], ['domino-N3', 'N3', 0, 20], ['domino-N3b', 'N3', 20, 20], ['domino-N3c', 'N3', 40, 14], ['domino-N2', 'N2', 0, 20], ['domino-N2b', 'N2', 20, 20], ['domino-N2c', 'N2', 40, 14]];
 function sdKunci() { return 'domino_' + ((state.user && state.user.username) || ''); }
 function sdLokal() { try { return JSON.parse(load(sdKunci()) || '{}') || {}; } catch (e) { return {}; } }
 // gabungan catatan server dan perangkat: yang lebih maju yang dipakai
@@ -14914,7 +14914,7 @@ function sdCatat(bag) {
 function sdTutup() { if (history.state && history.state.domino) history.back(); else sdLepas(); }
 function sdEsc(e) { if (e.key === 'Escape') sdTutup(); }
 function sdLepas() { var o = document.getElementById('sdOv'); if (!o) return; o.remove(); try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch (e) {} window.removeEventListener('popstate', sdLepas); document.removeEventListener('keydown', sdEsc); document.body.style.overflow = ''; if (currentTab === 'game') renderGame(); }
-var SD_VERSI = '1223d';   // ganti setiap folder /domino/ berubah, supaya HP tidak memakai versi lama
+var SD_VERSI = '1223e';   // ganti setiap folder /domino/ berubah, supaya HP tidak memakai versi lama
 function sdBuka() {
   window.SG_DOMINO = {
     guru: !!(state.user && state.user.peran === 'guru'),
@@ -14937,10 +14937,10 @@ function sgBodyDomino(box) {
     }).catch(function (e) { box.innerHTML = '<p class="empty">' + esc(e.message) + '</p>'; });
     return;
   }
-  if (!SG.sdKirim) { SG.sdKirim = 1; ['N5', 'N4', 'N3'].forEach(function (b) { if (sdJml(sdPunya(), b)) sdCatat(b); }); }
+  if (!SG.sdKirim) { SG.sdKirim = 1; ['N5', 'N4', 'N3', 'N2'].forEach(function (b) { if (sdJml(sdPunya(), b)) sdCatat(b); }); }
   var P = sdPunya();
   box.innerHTML = '<p>Setiap level yang selesai membuka satu gambar.</p>' +
-    '<div class="sg-card"><div class="sg-res">' + ['N5', 'N4', 'N3'].map(function (b) { return '<div>' + b + '<b>' + sdJml(P, b) + '</b>dari ' + SD_BAG[b][1] + '</div>'; }).join('') + '</div>' +
+    '<div class="sg-card"><div class="sg-res">' + ['N5', 'N4', 'N3', 'N2'].map(function (b) { return '<div>' + b + '<b>' + sdJml(P, b) + '</b>dari ' + SD_BAG[b][1] + '</div>'; }).join('') + '</div>' +
     '<div class="sg-row"><button class="btn" id="sdMain" type="button">Main</button></div></div>';
   document.getElementById('sdMain').onclick = sdBuka;
 }
