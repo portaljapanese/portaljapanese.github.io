@@ -14913,7 +14913,7 @@ function sdCatat(bag) {
 // Keluar: tombol di game, klik di luar jendela, Esc, atau tombol kembali di HP
 function sdTutup() { if (history.state && history.state.domino) history.back(); else sdLepas(); }
 function sdEsc(e) { if (e.key === 'Escape') sdTutup(); }
-function sdLepas() { var o = document.getElementById('sdOv'); if (!o) return; o.remove(); window.removeEventListener('popstate', sdLepas); document.removeEventListener('keydown', sdEsc); document.body.style.overflow = ''; if (currentTab === 'game') renderGame(); }
+function sdLepas() { var o = document.getElementById('sdOv'); if (!o) return; o.remove(); try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch (e) {} window.removeEventListener('popstate', sdLepas); document.removeEventListener('keydown', sdEsc); document.body.style.overflow = ''; if (currentTab === 'game') renderGame(); }
 function sdBuka() {
   window.SG_DOMINO = {
     guru: !!(state.user && state.user.peran === 'guru'),

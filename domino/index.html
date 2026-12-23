@@ -74,14 +74,21 @@ const acakDari=n=>()=>(n=(n*16807)%2147483647)/2147483647;
 function rr(q,a,b,w,h,r){q.beginPath();q.roundRect?q.roundRect(a,b,w,h,r):q.rect(a,b,w,h)}
 
 /* ---------- suara ---------- */
-let A=null,der,bus;
+let A=null,der,bus,hening=null;const KERAS=2.6;
+// iPhone: suara web ikut mati kalau tombol senyap aktif. Minta diperlakukan seperti pemutar musik; iOS lama perlu audio kosong yang diputar terus.
+function sesi(){const iOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);let bisa=false;
+ try{if(navigator.audioSession){navigator.audioSession.type='playback';bisa=true}}catch(e){}
+ try{if(parent!==window&&parent.navigator.audioSession)parent.navigator.audioSession.type='playback'}catch(e){}
+ if(!iOS||bisa)return;const n=4000,b=new Uint8Array(44+n),v=new DataView(b.buffer),t=(o,x)=>[...x].forEach((c,i)=>b[o+i]=c.charCodeAt(0));t(0,'RIFF');v.setUint32(4,36+n,true);t(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);t(36,'data');v.setUint32(40,n,true);b.fill(128,44);
+ hening=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));hening.loop=true;hening.setAttribute('playsinline','')}
+document.addEventListener('visibilitychange',()=>{if(!A)return;if(document.hidden){hening&&hening.pause();A.suspend().catch(()=>{})}else if(suara){A.resume().catch(()=>{});hening&&hening.play().catch(()=>{})}});
 function audio(){if(!suara)return null;if(!A){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;A=new C();const sr=A.sampleRate;der=A.createBuffer(1,sr*.05,sr);const d=der.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/(sr*.005));
  const ir=A.createBuffer(2,sr*1.1,sr);for(let k=0;k<2;k++){const e=ir.getChannelData(k);for(let i=0;i<e.length;i++)e[i]=(Math.random()*2-1)*Math.exp(-i/(sr*.2))}
- bus=A.createGain();const cp=A.createDynamicsCompressor(),cv=A.createConvolver(),wet=A.createGain();cv.buffer=ir;wet.gain.value=.16;bus.connect(cp);bus.connect(cv).connect(wet).connect(cp);cp.connect(A.destination)}
- if(A.state!=='running')A.resume().catch(()=>{});return A}
+ bus=A.createGain();const cp=A.createDynamicsCompressor(),cv=A.createConvolver(),wet=A.createGain();cv.buffer=ir;wet.gain.value=.16;bus.connect(cp);bus.connect(cv).connect(wet).connect(cp);const kuat=A.createGain(),batasi=A.createDynamicsCompressor();kuat.gain.value=KERAS;batasi.threshold.value=-3;batasi.knee.value=0;batasi.ratio.value=20;batasi.attack.value=.001;batasi.release.value=.08;cp.connect(kuat).connect(batasi).connect(A.destination);sesi()}
+ if(A.state!=='running')A.resume().catch(()=>{});if(hening&&hening.paused)hening.play().catch(()=>{});return A}
 function nada(f,g,d){const a=audio();if(!a)return;const o=a.createOscillator(),v=a.createGain(),n=a.currentTime;o.frequency.value=f;v.gain.setValueAtTime(0,n);v.gain.linearRampToValueAtTime(g,n+.002);v.gain.exponentialRampToValueAtTime(.0001,n+d);o.connect(v).connect(bus);o.start(n);o.stop(n+d+.02)}
 function tak(f,g=.22){const a=audio();if(!a)return;const s=a.createBufferSource(),b=a.createBiquadFilter(),v=a.createGain();s.buffer=der;b.type='bandpass';const z=bahan.b;f*=z.m;b.frequency.value=Math.min(9000,f*2.3);b.Q.value=1.1;v.gain.value=g*z.n;s.connect(b).connect(v).connect(bus);s.start();const j=wave&&wave.jalan?Math.min(z.d,.16):z.d;nada(f,g*(z.d>.3?.6:1),j);nada(f*.5,g*.4,.07);nada(f*z.p,g*z.g*.6,j*.6)}
-function orin(){[[523,.2,4.2],[524.6,.14,4],[1417,.08,2.4],[1421,.05,2.2],[2700,.03,1]].forEach(p=>nada(...p))}
+function orin(){[[523,.13,4.2],[524.6,.09,4],[1417,.05,2.4],[1421,.03,2.2],[2700,.02,1]].forEach(p=>nada(...p))}
 const PENTA=[0,2,4,7,9],naik=i=>392*2**((PENTA[i%5]+12*Math.floor(i/5))/12),getar=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
 
 /* ---------- kayu hinoki ---------- */
@@ -237,7 +244,7 @@ function berhasil(){mode='jadi';if(!soalSalah){ingat[kunciSoal(pilih[no])]=1;sim
 $('sentil').onclick=sentil;
 $('lanjut').onclick=()=>{audio();if(mode==='jadi')no<SOAL.length-1?mulai(no+1):akhir();else if(mode==='buka')buka.bunyi===2?koleksi():main(buka.id)};
 $('baca').onclick=()=>{baca=!baca;$('baca').textContent=baca?'Tutup cara baca':'Cara baca';rak()};
-$('bunyi').onclick=()=>{suara=!suara;$('bunyi').textContent='Suara '+(suara?'on':'off');if(suara)tak(420)};
+$('bunyi').onclick=()=>{suara=!suara;$('bunyi').textContent='Suara '+(suara?'on':'off');if(suara)tak(420);else if(hening)hening.pause()};
 cv.onclick=e=>{if(mode==='akhir'){if(!wave.jalan&&!wave.t)robohAkhir();return}if(mode!=='susun')return;const i=Math.floor((e.clientX-cv.getBoundingClientRect().left-geo.x0)/geo.p);if(!slot[i])return;if(penuh()&&i===0&&salah!==0)return sentil();slot[i]=null;if(salah===i)salah=-1;tak(240,.12);rak();$('info').textContent='';gambar()};
 let sx=null;cv.addEventListener('pointerdown',e=>{sx=[e.clientX,e.clientX-cv.getBoundingClientRect().left]});cv.addEventListener('pointerup',e=>{if(sx&&e.clientX-sx[0]>24&&sx[1]<geo.x0+geo.p*1.3&&mode==='susun'&&penuh())sentil();sx=null});
 
