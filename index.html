@@ -14563,8 +14563,10 @@ var SG_PER = 6;          // kata baru per level
 var SG_KEY = 'gabung';   // nama progres di sheet GameProgres
 var SG_GAMES = [
   { id: 'sambung', icon: '火山', nama: 'Sambung Kanji', ket: 'Sambungkan kanji ke arti atau bacaannya', body: sgBodySambung },
-  { id: 'domino', icon: '文', nama: 'Domino Kalimat', ket: 'Susun kata jadi kalimat, lalu robohkan dominonya', body: sgBodyDomino }
+  { id: 'domino', icon: '文', nama: 'Domino Kalimat', ket: 'Susun kata jadi kalimat, lalu robohkan dominonya', body: sgBodyDomino },
+  { id: 'cerita', icon: '話', nama: 'Cerita Bercabang', ket: 'Pilih kalimat, adegannya berubah sesuai artinya', body: sgBodyCerita, guru: true }   // guru: true = tersembunyi dari murid. Hapus untuk memunculkan.
 ];
+function sgAda() { var g = state.user && state.user.peran === 'guru'; return SG_GAMES.filter(function (x) { return !x.guru || g; }); }
 
 // Potong kata jadi tulisan: setiap potongan berisi satu kanji beserta kana yang menempel.
 // お礼 → [お礼], 失礼する → [失, 礼する], 涙を流す → [涙を, 流す], 人々 → [人々]
@@ -14603,16 +14605,16 @@ function renderGame() {
   var panel = document.getElementById('panel'); if (!panel) return;
   var u = (state.user && state.user.username) || '';
   if (SG.u !== u) { if (SG.u !== undefined) { SG.data = SG.prog = SG._seq = null; } SG.u = u; SG.sdKirim = 0; }   // ganti akun: progres diambil ulang
-  panel.innerHTML = '<div class="sg-hub">' + SG_GAMES.map(function (g) {
+  panel.innerHTML = '<div class="sg-hub">' + sgAda().map(function (g) {
     var open = SG.open === g.id;
     return '<div class="sg-gcard' + (open ? ' open' : '') + '"><button class="sg-ghead" type="button" data-g="' + g.id + '" aria-expanded="' + open + '">' +
-      '<span class="sg-gicon" lang="ja">' + g.icon + '</span><span><b>' + esc(g.nama) + '</b><small>' + esc(g.ket) + '</small></span><span class="chev" aria-hidden="true">›</span></button>' +
+      '<span class="sg-gicon" lang="ja">' + g.icon + '</span><span><b>' + esc(g.nama) + '</b><small>' + esc(g.ket) + (g.guru ? ' (tersembunyi dari murid)' : '') + '</small></span><span class="chev" aria-hidden="true">›</span></button>' +
       (open ? '<div class="sg-gbody" id="sgBody"></div>' : '') + '</div>';
   }).join('') + '</div>';
   [].forEach.call(panel.querySelectorAll('.sg-ghead'), function (b) {
     b.onclick = function () { SG.open = SG.open === b.dataset.g ? '' : b.dataset.g; renderGame(); };
   });
-  var g = SG_GAMES.filter(function (x) { return x.id === SG.open; })[0];
+  var g = sgAda().filter(function (x) { return x.id === SG.open; })[0];
   if (g) g.body(document.getElementById('sgBody'));
 }
 
@@ -14943,6 +14945,69 @@ function sgBodyDomino(box) {
     '<div class="sg-card"><div class="sg-res">' + ['N5', 'N4', 'N3', 'N2'].map(function (b) { return '<div>' + b + '<b>' + sdJml(P, b) + '</b>dari ' + SD_BAG[b][1] + '</div>'; }).join('') + '</div>' +
     '<div class="sg-row"><button class="btn" id="sdMain" type="button">Main</button></div></div>';
   document.getElementById('sdMain').onclick = sdBuka;
+}
+
+/* ---------- CERITA BERCABANG (halaman /cerita/, dibuka di layar penuh) ----------
+   Naskah per level ada di /cerita/n4.js dst. Progres di sheet GameProgres, satu baris per 20 episode:
+   cerita-N4a = episode yang pernah selesai, ceritax-N4a = yang pernah 6/6.
+   level = jumlah episode, skor = tanda episode (1 angka biner per episode). */
+var SC_JML = { N4: 34 };      // jumlah episode per level, samakan dengan naskah
+var SC_VERSI = '1223a';       // ganti setiap folder /cerita/ berubah, supaya HP tidak memakai versi lama
+function scKunci() { return 'cerita_' + ((state.user && state.user.username) || ''); }
+function scMuat() {
+  var D = {}; try { D = JSON.parse(load(scKunci()) || '{}') || {}; } catch (e) {}
+  Object.keys(SC_JML).forEach(function (lv) {
+    for (var i = 0; i < SC_JML[lv]; i++) ['cerita-', 'ceritax-'].forEach(function (p, x) {
+      var r = (SG.prog || {})[p + lv + 'abcdef'[i / 20 | 0]]; if (!r || !(Math.floor((Number(r.skor) || 0) / Math.pow(2, i % 20)) % 2)) return;
+      var d = D[lv + '-' + i] = D[lv + '-' + i] || {}; d.end = d.end || [];
+      if (x && d.end.indexOf(0) < 0) d.end.push(0); else if (!x && !d.end.length) d.end.push(9);   // 9 = selesai di perangkat lain
+    });
+  });
+  return D;
+}
+function scCatat(D, lv, blok) {
+  var S = [0, 0], N = [0, 0];
+  for (var i = blok * 20; i < Math.min(SC_JML[lv], blok * 20 + 20); i++) {
+    var e = (D[lv + '-' + i] || {}).end || []; if (!e.length) continue;
+    S[0] += Math.pow(2, i % 20); N[0]++; if (e.indexOf(0) >= 0) { S[1] += Math.pow(2, i % 20); N[1]++; }
+  }
+  return ['cerita-', 'ceritax-'].reduce(function (antre, p, x) {
+    var k = p + lv + 'abcdef'[blok], r = (SG.prog || {})[k];
+    if (!N[x] || (r && Number(r.skor) === S[x])) return antre;
+    return antre.then(function () { return call('gameSimpan', state.token, { game: k, level: N[x], skor: S[x] }); }).then(function (q) { if (q) SG.prog = q; });
+  }, Promise.resolve()).catch(function () {});   // gagal kirim: tetap ada di perangkat, dikirim lagi saat game dibuka
+}
+function scTutup() { if (history.state && history.state.cerita) history.back(); else scLepas(); }
+function scEsc(e) { if (e.key === 'Escape') scTutup(); }
+function scLepas() { var o = document.getElementById('scOv'); if (!o) return; o.remove(); window.removeEventListener('popstate', scLepas); document.removeEventListener('keydown', scEsc); document.body.style.overflow = ''; if (currentTab === 'game') renderGame(); }
+function scBuka() {
+  window.SG_CERITA = {
+    muat: scMuat, tutup: scTutup,
+    simpan: function (D, k) { store(scKunci(), JSON.stringify(D)); var a = k.split('-'); scCatat(D, a[0], a[1] / 20 | 0); }
+  };
+  var o = document.createElement('div'); o.id = 'scOv'; o.className = 'sd-ov'; o.style.backgroundColor = '#2b1d2e';
+  o.innerHTML = '<iframe src="/cerita/?v=' + SC_VERSI + '" title="Cerita Bercabang"></iframe>';
+  document.body.appendChild(o); document.body.style.overflow = 'hidden';
+  o.onclick = function (e) { if (e.target === o) scTutup(); };
+  history.pushState({ cerita: 1 }, ''); window.addEventListener('popstate', scLepas); document.addEventListener('keydown', scEsc);
+}
+function sgBodyCerita(box) {
+  if (!SG.prog) {
+    box.innerHTML = '<p class="loading">Menyiapkan game…</p>';
+    call('gameData', state.token).then(function (d) {
+      SG.data = d.materi || []; SG.prog = d.prog || {}; SG._seq = null;
+      if (currentTab === 'game' && SG.open === 'cerita') renderGame();
+    }).catch(function (e) { box.innerHTML = '<p class="empty">' + esc(e.message) + '</p>'; });
+    return;
+  }
+  var D = scMuat();
+  if (SG.scKirim !== SG.u) { SG.scKirim = SG.u; Object.keys(SC_JML).reduce(function (antre, lv) { for (var b = 0; b * 20 < SC_JML[lv]; b++) (function (b) { antre = antre.then(function () { return scCatat(D, lv, b); }); })(b); return antre; }, Promise.resolve()); }
+  box.innerHTML = '<p>Satu episode, enam adegan. Salah pilih, ceritanya ikut berubah.</p>' +
+    '<div class="sg-card"><div class="sg-res">' + Object.keys(SC_JML).map(function (lv) {
+      var n = 0; for (var i = 0; i < SC_JML[lv]; i++) if (((D[lv + '-' + i] || {}).end || []).length) n++;
+      return '<div>' + lv + '<b>' + n + '</b>dari ' + SC_JML[lv] + '</div>'; }).join('') + '</div>' +
+    '<div class="sg-row"><button class="btn" id="scMain" type="button">Main</button></div></div>';
+  document.getElementById('scMain').onclick = scBuka;
 }
 </script>
 
