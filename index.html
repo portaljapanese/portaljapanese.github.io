@@ -14546,6 +14546,7 @@ function arLmTimUI(m, side, mid, qEl) {
 </style><style>
 .sd-ov{position:fixed;inset:0;z-index:80;background:#4d1220;padding-top:env(safe-area-inset-top,0px)}
 .sd-ov iframe{display:block;width:100%;height:100%;border:0}
+@media(min-width:800px){.sd-ov{display:grid;place-items:center;padding:24px;background:rgba(20,10,14,.62)}.sd-ov iframe{width:min(760px,100%);height:min(900px,100%);border-radius:18px;box-shadow:0 24px 70px rgba(0,0,0,.5)}}
 .sg-hub{display:flex;flex-direction:column;gap:12px}
 .sg-gcard{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius,16px);overflow:hidden}
 .sg-ghead{display:flex;align-items:center;gap:14px;width:100%;padding:16px 18px;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer;min-height:64px}
@@ -14909,7 +14910,10 @@ function sdCatat(bag) {
     return antre.then(function () { return call('gameSimpan', state.token, { game: b[0], level: lv, skor: em }); }).then(function (p) { if (p) SG.prog = p; });
   }, Promise.resolve()).catch(function () {});   // gagal kirim: tetap ada di perangkat, dikirim lagi saat game dibuka
 }
-function sdTutup() { var o = document.getElementById('sdOv'); if (o) o.remove(); document.body.style.overflow = ''; if (currentTab === 'game') renderGame(); }
+// Keluar: tombol di game, klik di luar jendela, Esc, atau tombol kembali di HP
+function sdTutup() { if (history.state && history.state.domino) history.back(); else sdLepas(); }
+function sdEsc(e) { if (e.key === 'Escape') sdTutup(); }
+function sdLepas() { var o = document.getElementById('sdOv'); if (!o) return; o.remove(); window.removeEventListener('popstate', sdLepas); document.removeEventListener('keydown', sdEsc); document.body.style.overflow = ''; if (currentTab === 'game') renderGame(); }
 function sdBuka() {
   window.SG_DOMINO = {
     guru: !!(state.user && state.user.peran === 'guru'),
@@ -14920,6 +14924,8 @@ function sdBuka() {
   var o = document.createElement('div'); o.id = 'sdOv'; o.className = 'sd-ov';
   o.innerHTML = '<iframe src="/domino/" title="Domino Kalimat"></iframe>';
   document.body.appendChild(o); document.body.style.overflow = 'hidden';
+  o.onclick = function (e) { if (e.target === o) sdTutup(); };
+  history.pushState({ domino: 1 }, ''); window.addEventListener('popstate', sdLepas); document.addEventListener('keydown', sdEsc);
 }
 function sgBodyDomino(box) {
   if (!SG.prog) {

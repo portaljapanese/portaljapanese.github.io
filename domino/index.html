@@ -37,7 +37,7 @@ canvas{display:block;width:100%;touch-action:manipulation}
 .t{border:0;background:none;min-height:44px;padding:0 2px;color:var(--redup);font-size:.9rem;font-weight:700}
 body.kol>#atas,body.kol>canvas,body.kol>#bawah{display:none}
 #kol{max-width:720px;margin:auto;padding:14px 16px 40px}
-.kpl{display:flex;align-items:center;justify-content:space-between}#kol h2{margin:0;font-size:1.2rem}#kol p{margin:2px 0 18px;color:var(--redup)}
+.x{border:1.5px solid #a8606a;border-radius:999px;background:none;min-height:38px;padding:0 14px;color:var(--krem);font-size:.9rem}.x:hover{background:#7d3a44}@media(max-width:480px){header{gap:10px}#langkah{gap:4px}#langkah i{width:6px;height:18px}.x{padding:0 11px}}.kpl{display:flex;align-items:center;justify-content:space-between}#kol h2{margin:0;font-size:1.2rem}#kol p{margin:2px 0 18px;color:var(--redup)}
 #bagian{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 14px}#bagian button{min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid #7d3a44;background:none;color:var(--redup)}#bagian button[aria-pressed=true]{background:var(--krem);border-color:var(--krem);color:#3a0f18}
 #dinding{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:16px 12px}
 #dinding button{border:0;background:none;padding:0;display:grid;justify-items:center;gap:4px;font-weight:500;color:var(--redup);font-size:.85rem}
@@ -48,13 +48,13 @@ body.kol{background:var(--dinding)}
 </style>
 </head>
 <body>
-<section id="atas"><header><span id="no">1/5</span><div id="langkah" aria-hidden="true"></div><button id="keKol" class="t" type="button">Koleksi</button><button id="bunyi" type="button">Suara on</button></header>
+<section id="atas"><header><span id="no">1/5</span><div id="langkah" aria-hidden="true"></div><button id="keKol" class="t" type="button">Koleksi</button><button id="bunyi" type="button">Suara on</button><button id="tutup2" class="x" type="button">Keluar</button></header>
 <p id="arti">Saya memasak sambil mendengarkan musik.</p>
 <p id="info" aria-live="polite">Susun kalimatnya.</p></section>
 <canvas id="c" role="img" aria-label="Meja domino"></canvas>
 <section id="bawah"><div id="rak"></div>
 <div id="aksi"><button class="u" id="sentil" type="button" hidden>Dorong</button><button class="u" id="lanjut" type="button" hidden>Lanjut</button><button class="k" id="latarB" type="button" hidden>Jadikan latar</button><button class="k" id="baca" type="button">Cara baca</button></div></section>
-<section id="kol" hidden><div class="kpl"><h2>Koleksi</h2><button id="tutup" class="t" type="button">Keluar</button></div><div id="bagian"></div><p id="jml"></p><div id="dinding"></div></section>
+<section id="kol" hidden><div class="kpl"><h2>Koleksi</h2><button id="tutup" class="x" type="button">Keluar</button></div><div id="bagian"></div><p id="jml"></p><div id="dinding"></div></section>
 <script>if(parent===window||!parent.SG_DOMINO)location.replace("/")</script>
 <script src="jendela.js"></script>
 <script src="soal.js"></script>
@@ -156,7 +156,7 @@ const daftar=i=>(SOALAN[JD[i][3]]||[])[milik(JD[i][3]).indexOf(i)],kunciSoal=q=>
 function pilihSoal(){const n=[...Array(10).keys()],u=q=>[0,2,1][ingat[kunciSoal(q)]||0]+Math.random()*.9;return n.some(q=>ingat[kunciSoal(q)])?n.map(q=>[u(q),q]).sort((a,b)=>a[0]-b[0]).slice(0,5).map(a=>a[1]):n.slice(0,5)}
 function pasang(p){pilih=p;const L=daftar(lv);SOAL=p.map(q=>{const[arti,b,r,alt]=L[q];return{arti,b:b.split('/'),r:r?r.split('/'):[],alt:alt.map(o=>[...o].map(Number))}});document.fonts&&document.fonts.load('600 20px "Klee One"',SOAL.map(s=>s.b.join('')).join('')).then(segar).catch(()=>{})}
 function main(i,p){if(!daftar(i))return;lv=i;bag=JD[i][3];pasang(p||pilihSoal());wave=null;pakaiBahan(Math.floor(milik(bag).indexOf(i)/5));muatHuruf(i);salahN=0;lompat=false;document.body.classList.remove('kol');$('kol').hidden=true;mulai(0)}
-$('keKol').onclick=koleksi;$('tutup').onclick=()=>PORTAL.tutup();
+$('keKol').onclick=koleksi;$('tutup').onclick=$('tutup2').onclick=()=>PORTAL.tutup();addEventListener('keydown',e=>{if(e.key==='Escape')PORTAL.tutup()});
 $('latarB').onclick=()=>{pakai=pakai===buka.id?null:buka.id;simpan();$('latarB').textContent=pakai===buka.id?'Lepas dari latar':'Jadikan latar'};
 
 /* ---------- ukuran ---------- */
