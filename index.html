@@ -14564,7 +14564,7 @@ var SG_KEY = 'gabung';   // nama progres di sheet GameProgres
 var SG_GAMES = [
   { id: 'sambung', icon: '火山', nama: 'Sambung Kanji', ket: 'Sambungkan kanji ke arti atau bacaannya', body: sgBodySambung },
   { id: 'domino', icon: '文', nama: 'Domino Kalimat', ket: 'Susun kata jadi kalimat, lalu robohkan dominonya', body: sgBodyDomino },
-  { id: 'cerita', icon: '話', nama: 'Cerita Bercabang', ket: 'Pilih kalimat, adegannya berubah sesuai artinya', body: sgBodyCerita, guru: true }   // guru: true = tersembunyi dari murid. Hapus untuk memunculkan.
+  { id: 'cerita', icon: '話', nama: 'Cerita Bercabang', ket: 'Pilih kalimat, adegannya berubah sesuai artinya', body: sgBodyCerita }   // tambah guru: true untuk menyembunyikan dari murid
 ];
 function sgAda() { var g = state.user && state.user.peran === 'guru'; return SG_GAMES.filter(function (x) { return !x.guru || g; }); }
 
