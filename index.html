@@ -2316,13 +2316,9 @@
     var html = '';
     if (s.type === 'cover') {
       var logo = state.settings && state.settings.logo_url;
-      var polos = txRapiAktif(m.id);
-      html = '<div class="sl cover' + (polos ? ' cv-polos' : '') + '">' +
+      html = '<div class="sl cover cv-polos">' +
         (logo ? '<img class="mascot" src="' + esc(logo) + '" alt="">' : stk('benkyouchuu', 'mascot')) +
-        '<div class="cv-title" lang="ja">' + esc(m.judul) + '</div>' +
-        (polos ? '</div>' : '<div class="tiles">' + (deck.m._cards || deck.cards).map(function (c, i) {
-          return '<button type="button" class="tile' + (c.vocab ? ' sm' : '') + '" data-go="' + i + '" lang="ja" aria-label="' + esc(c.k + ' ' + c.arti) + '">' + esc(c.k) + '</button>';
-        }).join('') + '</div></div>');
+        '<div class="cv-title" lang="ja">' + esc(m.judul) + '</div></div>';
     } else if (s.type === 'kanji') {
       var c = s.c, r = parseBaca(c.baca);
       html = '<div class="sl kj">' +
