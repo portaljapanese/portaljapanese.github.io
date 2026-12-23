@@ -2316,9 +2316,14 @@
     var html = '';
     if (s.type === 'cover') {
       var logo = state.settings && state.settings.logo_url;
-      html = '<div class="sl cover cv-polos">' +
+      // daftar yang bisa diklik hanya untuk materi kanji; materi lain cukup judul
+      var kj = deck.slides.some(function (x) { return x.type === 'kanji'; }) ? deck.cards : [];
+      html = '<div class="sl cover' + (kj.length ? '' : ' cv-polos') + '">' +
         (logo ? '<img class="mascot" src="' + esc(logo) + '" alt="">' : stk('benkyouchuu', 'mascot')) +
-        '<div class="cv-title" lang="ja">' + esc(m.judul) + '</div></div>';
+        '<div class="cv-title" lang="ja">' + esc(m.judul) + '</div>' +
+        (kj.length ? '<div class="tiles">' + kj.map(function (c, i) {
+          return c.vocab ? '' : '<button type="button" class="tile" data-go="' + i + '" lang="ja" aria-label="' + esc(c.k + ' ' + c.arti) + '">' + esc(c.k) + '</button>';
+        }).join('') + '</div>' : '') + '</div>';
     } else if (s.type === 'kanji') {
       var c = s.c, r = parseBaca(c.baca);
       html = '<div class="sl kj">' +
