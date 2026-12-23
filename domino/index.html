@@ -147,7 +147,7 @@ const milik=b=>JD.map((d,i)=>i).filter(i=>JD[i][3]===b);
 function koleksi(){mode='koleksi';document.body.classList.add('kol');$('kol').hidden=false;const L=milik(bag),n=L.filter(i=>punya[i]).length;
  $('bagian').innerHTML=BAGIAN.map(([k,n])=>'<button type="button" data-b="'+k+'" aria-pressed="'+(k===bag)+'">'+n+'</button>').join('');
  $('jml').textContent=n+' dari '+L.length+' jendela';
- $('dinding').innerHTML=L.map((i,k)=>{const p=punya[i],b=p||(PORTAL.guru||k===0||punya[L[k-1]]);return'<button type="button" data-i="'+i+'"'+(b?'':' disabled')+' aria-label="Jendela '+(k+1)+(p?', '+JD[i][2]:b?', bisa dimainkan':', terkunci')+'"><canvas></canvas>'+(p?'<span lang="ja">'+JD[i][0]+'</span>':'<span>'+(b?'Main':k+1)+'</span>')+'</button>'}).join('');
+ $('dinding').innerHTML=L.map((i,k)=>{const p=punya[i],b=p||(PORTAL.guru||k===0||punya[L[k-1]]);return'<button type="button" data-i="'+i+'"'+(b?'':' disabled')+' aria-label="Jendela '+(k+1)+(p?', '+JD[i][2]:b?', bisa dimainkan':', terkunci')+'"><canvas></canvas>'+(p?'<span lang="ja">'+JD[i][0]+'</span>':'<span>'+(b?'Level '+(k+1):k+1)+'</span>')+'</button>'}).join('');
  document.querySelectorAll('#dinding button').forEach(b=>{const i=+b.dataset.i,c=b.firstChild,k=Math.min(2.5,devicePixelRatio||1),q=c.getContext('2d');c.width=c.height=88*k;q.scale(k,k);if(punya[i])lukis(q,44,44,37,i,6.3);else{shoji(q,44,44,37,0);if(b.disabled){q.fillStyle='rgba(50,10,20,.5)';q.beginPath();q.arc(44,44,37,0,TAU);q.fill()}}bingkai(q,44,44,37,5,punya[i]===2)});scrollTo(0,0)}
 $('bagian').onclick=e=>{const b=e.target.closest('button');if(b){bag=b.dataset.b;simpan();koleksi()}};
 $('dinding').onclick=e=>{const b=e.target.closest('button');if(!b)return;audio();const i=+b.dataset.i;punya[i]?tampilBuka(i,false):main(i)};
@@ -201,17 +201,18 @@ function gambarKeping(){for(const k of keping){const c=Math.cos(k.a+k.t*k.s);x.s
 /* ---------- gerak ---------- */
 function jalan(){if(!raf){last=performance.now();raf=requestAnimationFrame(langkah)}}
 function bidik(z,X,Y,dt){if(tenang){z=1;X=W/2;Y=H/2}const k=1-Math.exp(-dt*5),mx=W/2/z,my=H/2/z;X=jepit(X,mx,W-mx);Y=jepit(Y,my,H-my);cam.z+=(z-cam.z)*k;cam.x+=(X-cam.x)*k;cam.y+=(Y-cam.y)*k;return Math.abs(z-cam.z)>.002||Math.abs(X-cam.x)>.3}
-function langkah(t){raf=0;const dt=Math.min(.034,Math.max(0,(t-last)/1000));last=t;let hidup=keping.length>0;gerakKeping(dt);
+function langkah(t){raf=0;const dt=Math.min(.5,Math.max(0,(t-last)/1000)),kali=Math.max(1,Math.ceil(dt/.034)),kecil=dt/kali;last=t;let hidup=keping.length>0;for(let i=0;i<kali;i++)gerakKeping(kecil);
  if(mode==='koleksi')return;if(mode==='buka'){buka.t+=dt;if(!buka.bunyi&&buka.t>.9){buka.bunyi=2;orin();getar(30);tabur(W/2,H*.5,60,340)}buka.tunda=(buka.tunda||0)-dt;if(buka.tunda<=0){const a=performance.now();gambarBuka();buka.tunda=buka.t<3?0:Math.min(.2,Math.max(.028,(performance.now()-a)*.0025))}hidup=!tenang||buka.t<4}else if(mode==='akhir')hidup=gelombang(dt)||hidup;
- else{
+ else{const m=mode;for(let i=0;i<kali&&mode===m;i++)hidup=majuBalok(kecil)||hidup;gambar()}
+ if(hidup&&!raf)raf=requestAnimationFrame(langkah)}
+function majuBalok(dt){let hidup=false;
   slot.forEach((o,i)=>{if(!o)return;if(o.jatuh>0){o.v+=3000*dt;o.jatuh-=o.v*dt;if(o.jatuh<=0){if(o.v>170){o.v*=-.16;o.jatuh=.1;tak(300+i*26);getar(8)}else o.jatuh=0}hidup=true}if(o.kena&&o.kena<1){o.kena+=dt;hidup=true}});
   if(mode==='roboh'){let f=0;slot.forEach((o,i)=>{if(o.gerak)f=i});const pel=batas===geo.n&&f===geo.n-1?.42:.75;for(let s=0;s<5&&mode==='roboh';s++)fisika(dt*pel/5);bidik(1.32,geo.x0+(f+1.2)*geo.p,geo.y-geo.h*.5,dt);hidup=true}
   else if(bidik(1,W/2,H/2,dt))hidup=true;
   if(mode==='bangun'){let ada=false;slot.forEach(o=>{if(o&&o.a>0){o.a=Math.max(0,o.a-dt*4);ada=true}});if(!ada)mode='susun';hidup=true}
   if(salah>=0&&goyang<1){goyang+=dt;hidup=true}
   if(bel){bel+=dt;if(bel<1.4)hidup=true;else bel=0}
-  gambar()}
- if(hidup&&!raf)raf=requestAnimationFrame(langkah)}
+ return hidup}
 function fisika(dt){const n=geo.n,akhir=batas;lama+=dt;
  for(let i=0;i<akhir;i++){const o=slot[i];if(o.gerak){o.w+=(15*Math.sin(o.a)+1.2)*dt;o.a+=o.w*dt}}
  for(let i=0;i<akhir;i++){const o=slot[i],q=slot[i+1];if(!o.gerak)break;

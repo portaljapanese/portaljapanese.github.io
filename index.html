@@ -1563,6 +1563,8 @@
           '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICON[t[0]] || '') + '</svg><span class="tl">' + esc(t[1]) + '</span><span class="ts">' + esc(SHORT[t[0]] || t[1]) + '</span><span class="jp">' + t[2] + '</span></button>';
       }).join('') + '</nav><div id="panel"></div>';
     app.innerHTML = html;
+    var tb = app.querySelector('.tabs'), ta = tb && tb.querySelector('[aria-selected=true]');   // menu bawah di HP: tab yang aktif selalu terlihat
+    if (ta) tb.scrollLeft = ta.offsetLeft - (tb.clientWidth - ta.offsetWidth) / 2;
     if (typeof arProfil === 'function') arProfil();
     if (typeof hofRender === 'function') hofRender();
     Array.prototype.forEach.call(app.querySelectorAll('.tab'), function (b) {
@@ -14875,11 +14877,11 @@ function sgEnd(win) {
 }
 
 /* ---------- DOMINO KALIMAT (halaman /domino/, dibuka di layar penuh) ----------
-   Progres di sheet GameProgres, satu baris per bagian: level = level berikutnya yang terbuka,
-   skor = tanda bingkai emas (1 angka biner per level). N3 dibagi dua baris karena 54 level.
+   Progres di sheet GameProgres, satu baris per 20 level: level = level berikutnya yang terbuka,
+   skor = tanda bingkai emas (1 angka biner per level; 20 level per baris karena server membatasi skor 1e7).
    Kalimat yang sudah keluar & latar pilihan disimpan di perangkat. */
 var SD_BAG = { N5: [0, 25], N4: [25, 34], N3: [59, 54] };   // nomor awal di jendela.js, jumlah level
-var SD_BARIS = [['domino-N5', 'N5', 0, 25], ['domino-N4', 'N4', 0, 34], ['domino-N3', 'N3', 0, 27], ['domino-N3b', 'N3', 27, 27]];
+var SD_BARIS = [['domino-N5', 'N5', 0, 20], ['domino-N5b', 'N5', 20, 5], ['domino-N4', 'N4', 0, 20], ['domino-N4b', 'N4', 20, 14], ['domino-N3', 'N3', 0, 20], ['domino-N3b', 'N3', 20, 20], ['domino-N3c', 'N3', 40, 14]];
 function sdKunci() { return 'domino_' + ((state.user && state.user.username) || ''); }
 function sdLokal() { try { return JSON.parse(load(sdKunci()) || '{}') || {}; } catch (e) { return {}; } }
 // gabungan catatan server dan perangkat: yang lebih maju yang dipakai
@@ -14902,6 +14904,7 @@ function sdCatat(bag) {
   SD_BARIS.filter(function (b) { return b[1] === bag; }).reduce(function (antre, b) {
     var em = 0; for (var i = 0; i < b[3]; i++) if (P[a + b[2] + i] === 2) em += Math.pow(2, i);
     var r = (SG.prog || {})[b[0]] || {};
+    if (b[2] && lv <= b[2] && !em) return antre;   // belum sampai ke baris ini
     if ((Number(r.level) || 1) >= lv && (Number(r.skor) || 0) === em) return antre;   // sudah sama
     return antre.then(function () { return call('gameSimpan', state.token, { game: b[0], level: lv, skor: em }); }).then(function (p) { if (p) SG.prog = p; });
   }, Promise.resolve()).catch(function () {});   // gagal kirim: tetap ada di perangkat, dikirim lagi saat game dibuka
@@ -14929,7 +14932,7 @@ function sgBodyDomino(box) {
   }
   if (!SG.sdKirim) { SG.sdKirim = 1; ['N5', 'N4', 'N3'].forEach(function (b) { if (sdJml(sdPunya(), b)) sdCatat(b); }); }
   var P = sdPunya();
-  box.innerHTML = '<p>Lihat artinya, lalu susun kata-katanya jadi kalimat. Kalau benar, dominonya roboh sampai ujung. Setiap level yang selesai membuka satu gambar.</p>' +
+  box.innerHTML = '<p>Setiap level yang selesai membuka satu gambar.</p>' +
     '<div class="sg-card"><div class="sg-res">' + ['N5', 'N4', 'N3'].map(function (b) { return '<div>' + b + '<b>' + sdJml(P, b) + '</b>dari ' + SD_BAG[b][1] + '</div>'; }).join('') + '</div>' +
     '<div class="sg-row"><button class="btn" id="sdMain" type="button">Main</button></div></div>';
   document.getElementById('sdMain').onclick = sdBuka;
