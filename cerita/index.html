@@ -2,7 +2,7 @@
 <html lang="id"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cerita bercabang</title>
-<meta name="claude:search" content="Game cerita bercabang untuk latihan grammar Jepang, satu episode per pelajaran. Pemain memilih kalimat, lalu adegan berubah sesuai arti kalimat itu. Enam adegan per episode, hasilnya jadi komik enam panel. Tokoh kartun di rumah, kelas, toko, taman, dan stasiun. Interactive story grammar game, visual novel quiz.">
+<meta name="claude:search" content="Game cerita bercabang untuk latihan grammar Jepang, satu episode per pelajaran. Pemain memilih kalimat, lalu adegan berubah sesuai arti kalimat itu. Empat sampai enam adegan per episode, hasilnya jadi komik. Tokoh kartun di rumah, kelas, toko, taman, dan stasiun. Interactive story grammar game, visual novel quiz.">
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;--wall:#f6c445;--ink:#2b1d2e;--floor:#a9502f;--red:#d3312b;--ok:#1d7a5f}
@@ -45,7 +45,9 @@ ol b{color:var(--ok)}ol s{color:var(--red)}
 <svg id="stage" viewBox="0 0 360 320" preserveAspectRatio="xMidYMax meet" role="img" aria-label="Ruang tamu dengan tiga tokoh"></svg>
 <main><div><p id="mis"></p><div id="sen" lang="ja"></div><div id="act" aria-live="polite"></div></div></main>
 <script>var NASKAH={};</script>
-<script src="n4.js?v=1223a"></script>
+<script src="n4.js?v=1223b"></script>
+<script src="n3.js?v=1223b"></script>
+<script src="n2.js?v=1223b"></script>
 <script>
 {
 const EPS=Object.values(NASKAH).flat();
@@ -207,7 +209,7 @@ const baca=(s,b)=>{const r={ch:{},it:{}};for(const t of s.split(' ')){let m;
  else if(m=t.match(/^([MTHSDB])(-?\d+)?([ojshc])?(_)?$/)){const o=r.ch[m[1]]||b?.ch[m[1]]||[180,'ok'];r.ch[m[1]]=[m[2]?+m[2]:o[0],m[1]==='D'?(m[4]?'sit':'ok'):m[3]?FC[m[3]]:m[2]&&b?o[1]:o[1],m[4]&&m[1]!=='D'?'sit':undefined]}
  else{const [k0,p]=t.split('@'),k=k0==='tb'?'table':k0;r.it[k]=!p?DP[k]||[235,96]:p==='tb'?[180,TY[k]||214]:/^[A-Z]$/.test(p)?p:p.split(',').map(Number)}}
  return r};
-const urai=(k,arr,key)=>{const [n,g]=k.split('|');return {n,g,key,sc:arr.map(([mis,a,b,why,base,...op])=>{const B=baca(base);return {mis,a,b,why,base:B,op:op.map((o,i)=>{const [t,e,s]=i?o:[o[0],'',o[1]],v=s.split('|').map(x=>baca(x.trim(),B));const last=v.pop();return {t,e,...last,via:v}})}})}};
+const urai=(k,arr,key)=>{const [n,g]=k.split('|');return {n,g,key,sc:arr.map(([mis,a,b,why,base,...op])=>{const B=baca(base);B.ch=Object.fromEntries(Object.entries(B.ch).filter(x=>x[1]));return {mis,a,b,why,base:B,op:op.map((o,i)=>{const [t,e,s]=i?o:[o[0],'',o[1]],v=s.split('|').map(x=>baca(x.trim(),B));const last=v.pop();return {t,e,...last,via:v}})}})}};
 const $=i=>document.getElementById(i);
 const F=s=>s.replace(/\{(.+?)\|(.+?)\}/g,'<ruby>$1<rt>$2</rt></ruby>'), plain=s=>s.replace(/\{(.+?)\|.+?\}/g,'$1');
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -263,12 +265,12 @@ async function pick(k){
 }
 function ending(){
  $('stage').classList.add('end');
- const bad=log.filter(Boolean).length,ok=SC.length-bad,e=bad===0?0:bad<3?1:2,m=load();
+ const bad=log.filter(Boolean).length,ok=SC.length-bad,e=bad===0?0:bad<=SC.length/3?1:2,m=load();
  m.end=[...new Set([...(m.end||[]),e])];m.first??=ok;save(m);dots();
- $('stage').innerHTML='<path d="M-1500-900h3400v1700h-3400z" fill="#2b1d2e"/>'+SC.map((s,k)=>{const x=2+(k%3)*120,y=34+(k/3|0)*126;return `<svg x="${x}" y="${y}" width="116" height="120" viewBox="0 -28 360 372" preserveAspectRatio="xMidYMid slice">${still(after(s,s.op[log[k]]))}</svg>${log[k]?`<circle cx="${x+103}" cy="${y+13}" r="9" fill="#d3312b" stroke="#fff" stroke-width="2"/>`:''}`}).join('');
+ $('stage').innerHTML='<path d="M-1500-900h3400v1700h-3400z" fill="#2b1d2e"/>'+SC.map((s,k)=>{const n=SC.length<5?2:3,c=n>2?120:150,h=n>2?126:150,x=(n>2?2:32)+(k%n)*c,y=(n>2?34:10)+(k/n|0)*h,w=c-4;return `<svg x="${x}" y="${y}" width="${w}" height="${n>2?120:146}" viewBox="0 -28 360 372" preserveAspectRatio="xMidYMid slice">${still(after(s,s.op[log[k]]))}</svg>${log[k]?`<circle cx="${x+w-13}" cy="${y+13}" r="9" fill="#d3312b" stroke="#fff" stroke-width="2"/>`:''}`}).join('');
  document.documentElement.style.setProperty('--wall','#f6c445');
- $('mis').textContent=m.first===ok?'':`Nilai pertama: ${m.first}/6`;
- $('sen').innerHTML=`<span class="big">${ok}/6 ${END[e]}</span>`;
+ $('mis').textContent=m.first===ok?'':`Nilai pertama: ${m.first}/${SC.length}`;
+ $('sen').innerHTML=`<span class="big">${ok}/${SC.length} ${END[e]}</span>`;
  $('act').innerHTML='<div id="alb">'+END.map((t,k)=>`<span class="${m.end.includes(k)?'':'no'}">${m.end.includes(k)?t:'？'}</span>`).join('')+`</div>${ep<EPS.length-1?`<button class="go" id="nx">${(EPS[ep+1].r?EPS[ep+1].r[0].split('|')[0]:EPS[ep+1].n)}</button>`:''}<button id="again">Main lagi</button><ol lang="ja">`+
   SC.map((s,k)=>`<li>${F(s.a)}${log[k]?`<s class="${lg(s.op[log[k]].t)}">${F(s.op[log[k]].t)}</s> `:''}<b class="${lg(s.op[0].t)}">${F(s.op[0].t)}</b>${F(s.b)}</li>`).join('')+'</ol>';
 }
@@ -281,7 +283,7 @@ $('act').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
  scene();if(b.id!=='next')scrollTo(0,0)});
 const h=window.claude?.hot;
 h?.snapshot?.(()=>({key:EPS[ep].key,log}));
-const start=d=>{const n=EPS.findIndex(x=>x.key===d?.key);open(n>=0?n:Math.max(0,EPS.findIndex(x=>!load(x.key).end)));if(n>=0&&Array.isArray(d.log))log=d.log.slice(0,6);i=log.length;scene()};
+const start=d=>{const n=EPS.findIndex(x=>x.key===d?.key);open(n>=0?n:Math.max(0,EPS.findIndex(x=>!load(x.key).end)));if(n>=0&&Array.isArray(d.log))log=d.log.slice(0,SC.length);i=log.length;scene()};
 h?.ready?h.ready(start):start(h?.data);
 if(PORTAL){$('tutup').hidden=false;$('tutup').onclick=()=>PORTAL.tutup()}
 addEventListener('keydown',e=>{if(e.key==='Escape'&&PORTAL)PORTAL.tutup()});

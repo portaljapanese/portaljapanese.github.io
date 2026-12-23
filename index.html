@@ -14951,8 +14951,8 @@ function sgBodyDomino(box) {
    Naskah per level ada di /cerita/n4.js dst. Progres di sheet GameProgres, satu baris per 20 episode:
    cerita-N4a = episode yang pernah selesai, ceritax-N4a = yang pernah 6/6.
    level = jumlah episode, skor = tanda episode (1 angka biner per episode). */
-var SC_JML = { N4: 34 };      // jumlah episode per level, samakan dengan naskah
-var SC_VERSI = '1223a';       // ganti setiap folder /cerita/ berubah, supaya HP tidak memakai versi lama
+var SC_JML = { N4: 34, N3: 55, N2: 54 };      // jumlah episode per level, samakan dengan naskah
+var SC_VERSI = '1223b';       // ganti setiap folder /cerita/ berubah, supaya HP tidak memakai versi lama
 function scKunci() { return 'cerita_' + ((state.user && state.user.username) || ''); }
 function scMuat() {
   var D = {}; try { D = JSON.parse(load(scKunci()) || '{}') || {}; } catch (e) {}
@@ -15002,7 +15002,7 @@ function sgBodyCerita(box) {
   }
   var D = scMuat();
   if (SG.scKirim !== SG.u) { SG.scKirim = SG.u; Object.keys(SC_JML).reduce(function (antre, lv) { for (var b = 0; b * 20 < SC_JML[lv]; b++) (function (b) { antre = antre.then(function () { return scCatat(D, lv, b); }); })(b); return antre; }, Promise.resolve()); }
-  box.innerHTML = '<p>Satu episode, enam adegan. Salah pilih, ceritanya ikut berubah.</p>' +
+  box.innerHTML = '<p>Satu episode, empat sampai enam adegan. Salah pilih, ceritanya ikut berubah.</p>' +
     '<div class="sg-card"><div class="sg-res">' + Object.keys(SC_JML).map(function (lv) {
       var n = 0; for (var i = 0; i < SC_JML[lv]; i++) if (((D[lv + '-' + i] || {}).end || []).length) n++;
       return '<div>' + lv + '<b>' + n + '</b>dari ' + SC_JML[lv] + '</div>'; }).join('') + '</div>' +
