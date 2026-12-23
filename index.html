@@ -14564,7 +14564,7 @@ var SG_KEY = 'gabung';   // nama progres di sheet GameProgres
 var SG_GAMES = [
   { id: 'sambung', icon: '火山', nama: 'Sambung Kanji', ket: 'Sambungkan kanji ke arti atau bacaannya', body: sgBodySambung },
   { id: 'domino', icon: '文', nama: 'Domino Kalimat', ket: 'Susun kata jadi kalimat, lalu robohkan dominonya', body: sgBodyDomino },
-  { id: 'cerita', icon: '話', nama: 'Cerita Bercabang', ket: 'Pilih kalimat, adegannya berubah sesuai artinya', body: sgBodyCerita }   // tambah guru: true untuk menyembunyikan dari murid
+  { id: 'cerita', icon: '話', nama: 'Cerita Bercabang', ket: 'Pilih kalimat, adegannya berubah sesuai artinya', body: sgBodyCerita, guru: true }   // guru: true = hanya untuk sensei. Hapus untuk memunculkan ke murid.
 ];
 function sgAda() { var g = state.user && state.user.peran === 'guru'; return SG_GAMES.filter(function (x) { return !x.guru || g; }); }
 
@@ -14608,7 +14608,7 @@ function renderGame() {
   panel.innerHTML = '<div class="sg-hub">' + sgAda().map(function (g) {
     var open = SG.open === g.id;
     return '<div class="sg-gcard' + (open ? ' open' : '') + '"><button class="sg-ghead" type="button" data-g="' + g.id + '" aria-expanded="' + open + '">' +
-      '<span class="sg-gicon" lang="ja">' + g.icon + '</span><span><b>' + esc(g.nama) + '</b><small>' + esc(g.ket) + (g.guru ? ' (tersembunyi dari murid)' : '') + '</small></span><span class="chev" aria-hidden="true">›</span></button>' +
+      '<span class="sg-gicon" lang="ja">' + g.icon + '</span><span><b>' + esc(g.nama) + '</b><small>' + esc(g.ket) + (g.guru ? ' (khusus sensei)' : '') + '</small></span><span class="chev" aria-hidden="true">›</span></button>' +
       (open ? '<div class="sg-gbody" id="sgBody"></div>' : '') + '</div>';
   }).join('') + '</div>';
   [].forEach.call(panel.querySelectorAll('.sg-ghead'), function (b) {
