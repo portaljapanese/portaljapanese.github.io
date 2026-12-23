@@ -2582,6 +2582,9 @@
   function gLeave() {
     if (!guard.on || guard.pause || guard.away) return;
     guard.away = true;
+    gLapor();
+  }
+  function gLapor() {
     guard.count++;
     updateExamBar();
     call('laporPelanggaran', state.token, guard.kuis).then(function (r) {
@@ -2597,7 +2600,7 @@
 
   function guardStart(k, submitFn) {
     guardStop();
-    guard.on = true; guard.away = false; guard.pause = false;
+    guard.on = true; guard.away = false; guard.pause = false; kamus.n = 0;
     guard.kuis = k.kuis_id; guard.count = k.anti.jumlah || 0; guard.maks = k.anti.maks; guard.submit = submitFn;
     document.body.classList.add('exam');
     gOn(document, 'visibilitychange', function () { if (document.hidden) gLeave(); else gBack(); });
@@ -2644,6 +2647,81 @@
     var ok = document.getElementById('warnOk'); ok.focus();
     ok.addEventListener('click', function () { m.remove(); });
   }
+
+  /* ---------- kamus pop-up (Rikaikun, 10ten, Yomitan) ----------
+     Hanya untuk murid, saat mode ujian atau saat soal arena tampil. Kotak kamus langsung disingkirkan
+     sebelum sempat terlihat. Materi, kuis biasa, dan pembahasan tidak terpengaruh. */
+  var KAMUS_MAKS = 3;   // batas pemakaian kamus: ke-3 = kuis dikumpulkan / keluar dari arena
+  var kamus = { n: 0, aktif: false, sembunyi: [] };
+  function kamusBerlaku() {
+    if (!state.user || state.user.peran === 'guru') return false;
+    return guard.on || !!document.querySelector('.ar-qt,.kz-q:not(.kzi-q)');
+  }
+  function kamusSingkir() {
+    var kena = false;
+    ['rikaichan-window', 'tenten-ja-window', 'rikaichamp-window', 'tenten-ja-puck'].forEach(function (id) {
+      var e = document.getElementById(id); if (!e) return;
+      if (id !== 'tenten-ja-puck') kena = true; else if (!kena) kena = 'puck';
+      e.remove();
+    });
+    // Yomitan: <div> tanpa id/class dengan "all: initial !important". Disembunyikan saja (dikembalikan setelah selesai).
+    [document.body, document.fullscreenElement].forEach(function (w) {
+      if (w) Array.prototype.forEach.call(w.children, function (e) {
+        if (kamus.sembunyi.indexOf(e) >= 0) return;
+        var y = e.classList.contains('yomitan-popup') ||
+          (e.tagName === 'DIV' && !e.id && !e.className && e.style.getPropertyValue('all') === 'initial' && e.style.getPropertyPriority('all') === 'important');
+        if (y) { e._dsp = e.style.getPropertyValue('display'); e.style.setProperty('display', 'none', 'important'); kamus.sembunyi.push(e); kena = true; }
+      });
+    });
+    return kena;
+  }
+  function kamusCek() {
+    if (!kamusBerlaku()) {
+      if (kamus.aktif) {
+        kamus.aktif = false;
+        kamus.sembunyi.forEach(function (e) { if (e._dsp) e.style.setProperty('display', e._dsp, 'important'); else e.style.removeProperty('display'); }); kamus.sembunyi = [];
+        var m = document.getElementById('kamusModal'); if (m && !m._tetap) m.remove();
+      }
+      return;
+    }
+    var baru = !kamus.aktif, kena = kamusSingkir();
+    kamus.aktif = true;
+    if (!kena || (baru && kena !== 'puck')) return;   // sisa kotak dari halaman materi: cukup disingkirkan
+    if (document.getElementById('kamusModal')) return;
+    var ujian = guard.on, akibat = ujian ? 'jawabanmu langsung dikumpulkan' : 'kamu dikeluarkan dari arena';
+    if (kena === 'puck') { kamusPop('Kalau dipakai ' + KAMUS_MAKS + ' kali, ' + akibat + '.'); return; }   // baru lingkaran 10ten, belum dipakai
+    var sisa;
+    if (ujian) {
+      kamus.n++;
+      if (kamus.n > 1) gLapor();   // pertama kali: peringatan saja
+      sisa = KAMUS_MAKS - kamus.n;
+      if (guard.maks) sisa = Math.min(sisa, guard.maks - guard.count);
+    } else {
+      // dihitung per kode arena per hari dan diingat di perangkat, jadi masuk ulang tidak mengulang hitungan
+      var kode = 'kamus_' + (document.querySelector('.kz-q') ? KZ.code : AR.code) + '_' + new Date().toDateString(), n = (+load(kode) || 0) + 1;
+      store(kode, String(n)); sisa = KAMUS_MAKS - n;
+    }
+    if (sisa > 0) { kamusPop('Sisa ' + sisa + ' kali lagi, lalu ' + akibat + '.'); return; }
+    kamusPop(ujian ? 'Batas habis. Jawabanmu dikumpulkan.' : 'Batas habis. Kamu dikeluarkan dari arena.', true);
+    if (ujian) guardAutoSubmit(); else arHome();
+  }
+  function kamusPop(pesan, tetap) {
+    var m = document.createElement('div');
+    m.id = 'kamusModal'; m.className = 'modal'; m.style.zIndex = 20000; m.setAttribute('role', 'alertdialog'); m._tetap = !!tetap;
+    m.innerHTML = '<div class="modal-box"><h2>' + (tetap ? 'Kamu memakai kamus' : 'Matikan kamus dulu') + '</h2>' +
+      '<p>Rikaikun, 10ten, dan sejenisnya tidak boleh dipakai di sini.</p>' +
+      '<p><strong>' + esc(pesan) + '</strong></p>' +
+      '<button class="btn" type="button" id="kamusOk">OK</button></div>';
+    document.body.appendChild(m);
+    var ok = document.getElementById('kamusOk'); ok.focus();
+    ok.addEventListener('click', function () { m.remove(); });
+  }
+  (function () {
+    var ob = new MutationObserver(kamusCek);
+    ob.observe(document.documentElement, { childList: true });
+    ob.observe(document.body, { childList: true });
+    setInterval(kamusCek, 500);
+  })();
 
   /* ---------- media soal (gambar & audio) ---------- */
   // semua audio soal dicatat supaya bisa dihentikan saat pindah soal
