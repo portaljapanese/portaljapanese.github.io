@@ -2516,18 +2516,18 @@
     if (!currentPaths || !box) return;
     box.innerHTML = '<svg viewBox="0 0 109 109" class="big" aria-hidden="true"><line x1="54.5" y1="0" x2="54.5" y2="109" class="guide"/><line x1="0" y1="54.5" x2="109" y2="54.5" class="guide"/>' +
       currentPaths.map(function (d) { return '<path d="' + d + '" class="st"/>'; }).join('') + '</svg>';
-    var ps = box.querySelectorAll('path'), reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var delay = 0;
-    Array.prototype.forEach.call(ps, function (p) {
-      var len = p.getTotalLength ? p.getTotalLength() : 100;
-      if (reduce) return;
-      var dur = Math.max(0.25, len / 120);
-      p.style.strokeDasharray = len; p.style.strokeDashoffset = len;
+    // Animasi hanya jalan kalau murid menekan tombol / klik slide, jadi tetap diputar walau HP memakai "kurangi gerakan".
+    // Dua tahap: sembunyikan goresan dulu TANPA transition, baru pasang transition. Kalau sekaligus, browser menganggap tidak ada perubahan dan goresan langsung utuh.
+    var ps = Array.prototype.slice.call(box.querySelectorAll('path')), delay = 0;
+    var lens = ps.map(function (p) { return p.getTotalLength ? p.getTotalLength() : 100; });
+    ps.forEach(function (p, i) { p.style.transition = 'none'; p.style.strokeDasharray = lens[i] + ' ' + (lens[i] + 10); p.style.strokeDashoffset = lens[i] + 5; });
+    ps.forEach(function (p) { void getComputedStyle(p).strokeDashoffset; });
+    ps.forEach(function (p, i) {
+      var dur = Math.max(0.25, lens[i] / 120);
       p.style.transition = 'stroke-dashoffset ' + dur + 's linear ' + delay + 's';
+      p.style.strokeDashoffset = 0;
       delay += dur + 0.15;
     });
-    box.getBoundingClientRect();
-    Array.prototype.forEach.call(ps, function (p) { p.style.strokeDashoffset = 0; });
   }
 
   // Materi kanji dikenali dari isinya juga, jadi tetap tampil sebagai slide walau kolom "tipe" kosong
