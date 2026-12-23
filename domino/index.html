@@ -75,11 +75,11 @@ function rr(q,a,b,w,h,r){q.beginPath();q.roundRect?q.roundRect(a,b,w,h,r):q.rect
 
 /* ---------- suara ---------- */
 let A=null,der,bus,hening=null;const KERAS=2.6;
-// iPhone: suara web ikut mati kalau tombol senyap aktif. Minta diperlakukan seperti pemutar musik; iOS lama perlu audio kosong yang diputar terus.
-function sesi(){const iOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);let bisa=false;
- try{if(navigator.audioSession){navigator.audioSession.type='playback';bisa=true}}catch(e){}
+// iPhone: suara web ikut mati kalau tombol senyap aktif. Minta diperlakukan seperti pemutar musik; Audio kosong diputar terus sebagai cadangan.
+function sesi(){const iOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ try{if(navigator.audioSession){navigator.audioSession.type='playback'}}catch(e){}
  try{if(parent!==window&&parent.navigator.audioSession)parent.navigator.audioSession.type='playback'}catch(e){}
- if(!iOS||bisa)return;const n=4000,b=new Uint8Array(44+n),v=new DataView(b.buffer),t=(o,x)=>[...x].forEach((c,i)=>b[o+i]=c.charCodeAt(0));t(0,'RIFF');v.setUint32(4,36+n,true);t(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);t(36,'data');v.setUint32(40,n,true);b.fill(128,44);
+ if(!iOS)return;const n=4000,b=new Uint8Array(44+n),v=new DataView(b.buffer),t=(o,x)=>[...x].forEach((c,i)=>b[o+i]=c.charCodeAt(0));t(0,'RIFF');v.setUint32(4,36+n,true);t(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);t(36,'data');v.setUint32(40,n,true);b.fill(128,44);
  hening=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));hening.loop=true;hening.setAttribute('playsinline','')}
 document.addEventListener('visibilitychange',()=>{if(!A)return;if(document.hidden){hening&&hening.pause();A.suspend().catch(()=>{})}else if(suara){A.resume().catch(()=>{});hening&&hening.play().catch(()=>{})}});
 function audio(){if(!suara)return null;if(!A){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;A=new C();const sr=A.sampleRate;der=A.createBuffer(1,sr*.05,sr);const d=der.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/(sr*.005));
