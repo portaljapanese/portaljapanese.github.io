@@ -14565,7 +14565,8 @@ var SG_KEY = 'gabung';   // nama progres di sheet GameProgres
 var SG_GAMES = [
   { id: 'sambung', icon: '火山', nama: 'Sambung Kanji', ket: 'Sambungkan kanji ke arti atau bacaannya', body: sgBodySambung },
   { id: 'domino', icon: '文', nama: 'Domino Kalimat', ket: 'Susun kata jadi kalimat, lalu robohkan dominonya', body: sgBodyDomino },
-  { id: 'cerita', icon: '話', nama: 'Cerita Bercabang', ket: 'Pilih kalimat, adegannya berubah sesuai artinya', body: sgBodyCerita, guru: true }   // guru: true = hanya untuk sensei. Hapus untuk memunculkan ke murid.
+  { id: 'cerita', icon: '話', nama: 'Cerita Bercabang', ket: 'Pilih kalimat, adegannya berubah sesuai artinya', body: sgBodyCerita, guru: true },   // guru: true = hanya untuk sensei. Hapus untuk memunculkan ke murid.
+  { id: 'pohon', icon: '木', nama: 'Pohon Bunpou', ket: 'Grammar yang artinya sama dalam satu pohon', body: sgBodyPohon, guru: true }   // sama: hapus guru: true untuk memunculkan ke murid.
 ];
 function sgAda() { var g = state.user && state.user.peran === 'guru'; return SG_GAMES.filter(function (x) { return !x.guru || g; }); }
 
@@ -15009,6 +15010,50 @@ function sgBodyCerita(box) {
       return '<div>' + lv + '<b>' + n + '</b>dari ' + SC_JML[lv] + '</div>'; }).join('') + '</div>' +
     '<div class="sg-row"><button class="btn" id="scMain" type="button">Main</button></div></div>';
   document.getElementById('scMain').onclick = scBuka;
+}
+
+/* ---------- POHON BUNPOU (halaman /pohon/, dibuka di layar penuh) ----------
+   Isi slide diambil dari sheet Materi lewat getMateri, jadi mengikuti hasil edit sensei.
+   Tanda per daun disimpan di perangkat. Sheet GameProgres, baris 'pohon': level = 1 + daun terpasang, skor = bunga (benar di kuis). */
+var SP_VERSI = '1223a', SP_JML = 540;       // ganti versi setiap folder /pohon/ berubah
+function spKunci() { return 'pohon_' + ((state.user && state.user.username) || ''); }
+function spMuat() { try { return JSON.parse(load(spKunci()) || '{}') || {}; } catch (e) { return {}; } }
+var spTunda = 0, spBaru = null;
+function spCatat(daun, bunga) { spBaru = [daun, bunga]; clearTimeout(spTunda); spTunda = setTimeout(spKirim, 4000); }
+function spKirim() {
+  clearTimeout(spTunda); if (!spBaru) return;
+  var r = (SG.prog || {}).pohon || {}, lv = Math.max(1 + spBaru[0], Number(r.level) || 1), sk = Math.max(spBaru[1], Number(r.skor) || 0); spBaru = null;
+  if (lv === (Number(r.level) || 1) && sk === (Number(r.skor) || 0)) return;
+  call('gameSimpan', state.token, { game: 'pohon', level: lv, skor: sk }).then(function (p) { if (p) SG.prog = p; }).catch(function () {});
+}
+function spTutup() { if (history.state && history.state.pohon) history.back(); else spLepas(); }
+function spEsc(e) { if (e.key === 'Escape') spTutup(); }
+function spLepas() { var o = document.getElementById('spOv'); if (!o) return; o.remove(); spKirim(); window.removeEventListener('popstate', spLepas); document.removeEventListener('keydown', spEsc); document.body.style.overflow = ''; if (currentTab === 'game') renderGame(); }
+function spBuka() {
+  window.SG_POHON = {
+    muat: spMuat, tutup: spTutup, catat: spCatat,
+    simpan: function (d) { store(spKunci(), JSON.stringify(d)); },
+    materi: function (id) { return call('getMateri', state.token, id); }
+  };
+  var o = document.createElement('div'); o.id = 'spOv'; o.style.cssText = 'position:fixed;inset:0;z-index:80;background:#bfe8f6;padding-top:env(safe-area-inset-top,0px)';
+  o.innerHTML = '<iframe src="/pohon/?v=' + SP_VERSI + '" title="Pohon Bunpou" style="display:block;width:100%;height:100%;border:0"></iframe>';
+  document.body.appendChild(o); document.body.style.overflow = 'hidden';
+  history.pushState({ pohon: 1 }, ''); window.addEventListener('popstate', spLepas); document.addEventListener('keydown', spEsc);
+}
+function sgBodyPohon(box) {
+  if (!SG.prog) {
+    box.innerHTML = '<p class="loading">Menyiapkan game…</p>';
+    call('gameData', state.token).then(function (d) {
+      SG.data = d.materi || []; SG.prog = d.prog || {}; SG._seq = null;
+      if (currentTab === 'game' && SG.open === 'pohon') renderGame();
+    }).catch(function (e) { box.innerHTML = '<p class="empty">' + esc(e.message) + '</p>'; });
+    return;
+  }
+  var r = SG.prog.pohon || {}, d = spMuat().d || {}, k = Object.keys(d);
+  var daun = Math.max(k.length, (Number(r.level) || 1) - 1), bunga = Math.max(k.filter(function (x) { return d[x] === 2; }).length, Number(r.skor) || 0);
+  box.innerHTML = '<div class="sg-card"><div class="sg-res"><div>Daun<b>' + daun + '</b>dari ' + SP_JML + '</div><div>Bunga<b>' + bunga + '</b>dari kuis</div></div>' +
+    '<div class="sg-row"><button class="btn" id="spMain" type="button">Buka pohon</button></div></div>';
+  document.getElementById('spMain').onclick = spBuka;
 }
 </script>
 
