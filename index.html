@@ -293,13 +293,16 @@
   .feedback.wait { color: var(--muted); }
   .feedback.ok { background: var(--ok-soft); color: var(--ok); }
   .feedback.no { background: var(--bad-soft); color: var(--bad); }
-  .feedback .why { color: var(--text); font-weight: 500; margin-top: 4px; }
+  .feedback .why { color: var(--text); font-weight: 500; margin-top: 8px; }
   .infoline { font-family: var(--jp); font-weight: 500; color: var(--text); margin-top: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .why { white-space: pre-line; }
   .why-b { display: grid; gap: 6px; white-space: normal; }
   .why-b > div { display: grid; grid-template-columns: 1.3em 1fr; gap: 4px; padding: 7px 11px; border-radius: 10px; line-height: 1.55; color: var(--text); background: var(--surface); }
   .why-b .v { border-left: 4px solid var(--ok); } .why-b .x { border-left: 4px solid var(--bad); }
   .why-b .v b { color: var(--ok); } .why-b .x b { color: var(--bad); }
+  .why-b .w { border-left: 4px solid var(--warn, #d98a00); } .why-b .w b, .why-b .w i { color: var(--warn, #b87300); }
+  .why-b i { font-style: normal; font-weight: 800; }
+  .why-b .k { margin: 0; padding: 1px 4px; line-height: 1.6; }
   .solo-actions { margin-top: 18px; display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; align-items: center; }
   .say { border: 0; background: var(--accent-soft); color: var(--accent-text); border-radius: 50%; width: 32px; height: 32px; cursor: pointer; font-size: .85rem; flex-shrink: 0; }
   .rev-q { font-family: var(--jp); font-size: 1.05rem; }
@@ -2182,15 +2185,93 @@
         imgs: g.filter(function (u) { return u.kind === 'img'; }).map(function (u) { return u.n; }), auds: g.filter(function (u) { return u.kind === 'audio'; }).length };
     });
   }
-  // pembahasan: baris "✓ …" / "✗ …" tampil sebagai kotak pendek; teks lama tampil seperti biasa
-  function whyHtml(t) {
-    t = String(t || '');
-    if (!/^\s*[✓✗]/m.test(t)) return '<div class="why">' + esc(t) + '</div>';
-    return '<div class="why why-b">' + t.split(/\r?\n/).filter(function (l) { return l.trim(); }).map(function (l) {
-      var m = l.trim().match(/^([✓✗])\s*(.*)$/);
-      return m ? '<div class="' + (m[1] === '✓' ? 'v' : 'x') + '"><b>' + m[1] + '</b><span>' + esc(m[2]) + '</span></div>' : '<p style="margin:0">' + esc(l.trim()) + '</p>';
+  // pembahasan: awal
+  // Semua gaya penulisan lama dirapikan jadi baris: ✓ kenapa benar, ✗ kenapa salah, ⚠ jebakan, lainnya keterangan.
+  // op (boleh kosong) = { benar: 'teks kunci', salah: ['teks pilihan lain', …] } supaya kalimat bisa dikenali.
+  function whyPecah(s) {   // potong per kalimat, juga di "; " yang di luar kurung
+    var o = [], b = '', d = 0;
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charAt(i), n = s.slice(i + 1);
+      if (/[(（「『]/.test(c)) d++; else if (/[)）」』]/.test(c)) d = Math.max(0, d - 1);
+      if (!d && (c === '✗' || c === '⚠') && b.trim()) { o.push(b); b = c; continue; }
+      b += c;
+      if (d) continue;
+      if (c === '.' && /^\s+([^\sa-z=→+＋]|[a-d] [^\s!-~])/.test(n) && !/(^|[\s(])(mis|dll|dsb|dst|vs|cth|hlm|no|Tn|Ny|[A-D]|\d)\.$/i.test(b)) { o.push(b); b = ''; }
+      else if (c === ';' && /^\s/.test(n)) { o.push(b.slice(0, -1)); b = ''; }
+    }
+    if (b.trim()) o.push(b);
+    return o.map(function (x) { return x.trim(); }).filter(Boolean);
+  }
+  function whyBaris(t, op) {
+    var L = [], add = function (k, x) { x = String(x).replace(/^[\s:：]+/, '').trim(); if (x) L.push([k, x]); };
+    var NEG = /\bsalah\b(?! satu)|✗|tidak (gramatikal|cocok|dipakai|bisa|boleh|masuk akal|logis|membentuk|sesuai|tepat|ada bentuk|pernah|menempel|lazim|alami)|bukan (ungkapan|bentuk|kata)|tidak (?=[^.]*\b(ke|di) sini)|bertentangan|kebalikan|jadi aneh/i;
+    var sal = (/Urutan/.test(t) ? [] : op && op.salah || []).filter(Boolean), ben = op && op.benar || '';
+    var awal = function (x, w) { return w && x.replace(/^[「（(]/, '').indexOf(w) === 0; };
+    var bebas = function (x, lanjut) {
+      whyPecah(x).forEach(function (k) {
+        var m;
+        if ((m = k.match(/^(?:⚠️?|Hati-hati:?|Jebakan:?|Awas:?)\s*(.*)$/i))) return add('w', m[1]);
+        if ((m = k.match(/^✗\s*(.*)$/))) return add('x', m[1]);
+        if ((m = k.match(/^✓\s*(.*)$/))) return add('v', m[1]);
+        if (!L.length) return add('v', k);
+        if (lanjut && L.length === 1 && L[0][0] === 'v' && L[0][1].length < 16 && !NEG.test(k)) { L[0][1] += ' → ' + k; return; }
+        var s1 = sal.some(function (w) { return awal(k, w); }) && !(awal(k, ben) && !sal.some(function (w) { return w.length > ben.length && awal(k, w); }));
+        var s2 = ben.length > 1 && awal(k, ben) && !s1;
+        add(s1 || /^[a-d] [^\s!-~]/.test(k) && L[0][0] === 'v' || NEG.test(k) && !s2 ? 'x' : 'p', k);
+      });
+    };
+    var rows = String(t || '').split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean), tanda = rows.some(function (l) { return /^(✓|✗|✅|❌|Benar\b|Jawaban:|KENAPA|Pilihan [A-D] benar|Pilihan lain:)/.test(l); });
+    rows.forEach(function (l) {
+      var m, w = '';
+      l = l.replace(/^KENAPA (?:SALAH|([a-d1-4]) SALAH)/, function (a, h) { return (h || '') + ' salah'; }).trim();
+      if ((m = l.match(/^(.+?[.;。)）])\s*(⚠.*)$/))) { l = m[1]; w = m[2]; }
+      if ((m = l.match(/^(?:✓|✅)\s*(.*)$/))) add('v', m[1]);
+      else if ((m = l.match(/^(?:✗|❌)\s*(.*)$/))) add('x', m[1]);
+      else if ((m = l.match(/^⚠️?\s*(.*)$/))) add('w', m[1]);
+      else if ((m = l.match(/^(?:Benar ?[A-Da-d1-9]?|Jawaban|KENAPA BENAR|Pilihan [A-D] benar)\s*:\s*(.*)$/)) || (m = l.match(/^Benar ((?:\d+ \(|[^:]{1,24}:).*)$/))) {
+        if (/^Jawaban/.test(l) && rows.length === 1) bebas(m[1]); else add('v', m[1]);
+      }
+      else if ((m = l.match(/^(?:([A-Da-d1-9](?:(?:, | dan )[A-Da-d1-9])*) )?salah\s*:\s*(.*)$/))) add('x', (m[1] ? m[1] + '. ' : '') + m[2]);
+      else if ((m = l.match(/^Pilihan lain:\s*(.*)$/))) m[1].split(/;\s+(?=[a-d1-9]\.)/).forEach(function (z) { add('x', z); });
+      else if (/^[A-Z][A-Za-z ]{2,14}:/.test(l)) add('p', l);
+      else if (tanda) bebas(l, true);
+      else bebas(l);
+      if (w) add('w', w.replace(/^⚠️?\s*/, ''));
+    });
+    if (L.length && !L.some(function (r) { return r[0] === 'v'; })) {   // selalu ada satu baris ✓
+      var i0 = L.findIndex(function (r) { return r[0] === 'p' && !/^(Arti|Kalimat|Pertanyaan|Audio|Pilihan|Kosakata|Situasi|Topik)/.test(r[1]); });
+      if (i0 >= 0) L[i0][0] = 'v';
+    }
+    // pilihan di layar diacak, jadi "2." / "B:" diganti isi pilihannya
+    var P = op && op.pilihan;
+    if (P) L.forEach(function (r) {
+      if (r[0] !== 'x') return;
+      var m = r[1].match(/^([A-Da-d1-4](?:(?:, | dan )[A-Da-d1-4])*)(?:[.:]\s*| =\s+|\s+)(.*)$/);
+      if (!m) return;
+      var ps = m[1].split(/, | dan /).map(function (h) { var o = P[/\d/.test(h) ? h - 1 : 'abcd'.indexOf(h.toLowerCase())]; return o == null ? '' : String(o).trim(); });
+      if (ps.some(function (o) { return !o || /^[A-Da-d1-4]$/.test(o); })) return;
+      var ada = ps.every(function (o) { return m[2].indexOf(o.slice(0, 8)) >= 0; });
+      r[1] = ada ? m[2] : ps.map(function (o) { return o.length > 26 ? o.slice(0, 24) + '…' : o; }).join(' / ') + ': ' + m[2];
+    });
+    return L;
+  }
+  function whyHtml(t, op) {
+    var L = whyBaris(t, op), T = { v: '✓', x: '✗', w: '!' };
+    return '<div class="why why-b">' + L.map(function (r) {
+      if (r[0] !== 'p') return '<div class="' + r[0] + '"><b>' + T[r[0]] + '</b><span>' + (r[0] === 'w' ? '<i>Jebakan</i> ' : '') + esc(r[1]) + '</span></div>';
+      var m = r[1].match(/^([A-Z][A-Za-z ]{2,14}):\s*(.*)$/);
+      return '<p class="k">' + (m ? '<i>' + esc(m[1]) + '</i> ' + esc(m[2]) : esc(r[1])) + '</p>';
     }).join('') + '</div>';
   }
+  function whyOp(P, kunci) {   // P = [{huruf, teks}] sesuai urutan di layar; dikembalikan ke urutan asli A–D
+    var o = [], sal = [], ben = '';
+    (P || []).forEach(function (x) {
+      var h = x && x.huruf, t = x && x.teks; if (!h || !t) return;
+      o['ABCD'.indexOf(h)] = t; if (h === kunci) ben = t; else sal.push(t);
+    });
+    return { benar: ben, salah: sal, pilihan: o.length ? o : null };
+  }
+  // pembahasan: akhir
   // huruf: awal
   function txJenis(c) { return /[ぁ-ゟ]/.test(c) ? 'h' : /[゠-ヿ]/.test(c) ? 'k' : /[一-鿿々]/.test(c) ? 'j' : ''; }
   function txWarnaHtml(r, SAY) {   // tiap potongan diberi warna sesuai jenis hurufnya
@@ -3033,7 +3114,7 @@
       return '<div class="feedback ' + (r.benar ? 'ok' : 'no') + '">' + stk(pick(r.benar ? STK.ok : STK.no), 'stk-fb') + (r.benar ? 'Benar!' : 'Belum tepat.') +
           (!r.benar && s.tipe === 'isian' ? ' Jawaban: ' + esc(r.teks_kunci) : '') +
           (r.info ? '<div class="infoline" lang="ja">' + esc(r.info) + (r.baca ? ' <button type="button" class="say" data-say="' + esc(r.baca) + '" aria-label="Dengarkan lagi">🔊</button>' : '') + '</div>' : '') +
-          (r.pembahasan ? whyHtml(r.pembahasan) : '') +
+          (r.pembahasan ? whyHtml(r.pembahasan, whyOp(s.pilihan, r.kunci)) : '') +
         '</div>' + skripHtml(r);
     }
     function choicesHtml(s) {
@@ -3171,7 +3252,7 @@
             '<div class="feedback ' + (r.benar ? 'ok' : 'no') + '">' + stk(pick(r.benar ? STK.ok : STK.no), 'stk-fb') + (r.benar ? 'Benar!' : 'Belum tepat.') +
               (!r.benar && s.tipe === 'isian' ? ' Jawaban: ' + esc(r.teks_kunci) : '') +
               (r.info ? '<div class="infoline" lang="ja">' + esc(r.info) + (r.baca ? ' <button type="button" class="say" data-say="' + esc(r.baca) + '" aria-label="Dengarkan lagi">🔊</button>' : '') + '</div>' : '') +
-              (r.pembahasan ? whyHtml(r.pembahasan) : '') +
+              (r.pembahasan ? whyHtml(r.pembahasan, whyOp(s.pilihan, r.kunci)) : '') +
             '</div>' + skripHtml(r) + '<div class="solo-actions"><button class="btn" type="button" id="next">' + (queue.length ? 'Lanjut →' : 'Lihat hasil') + '</button></div>';
           meta();
           bindMedia(document.getElementById('fb'), false);
@@ -3239,7 +3320,7 @@
           (detail && !h.benar ? ' · jawaban benar: ' + (h.kunci ? opsi(h, h.kunci, h.teks_kunci) : '<strong>' + optText(h.teks_kunci) + '</strong>') : '') + '</div>' +
           (detail ? daftar(h) : '') +
           (detail && h.info ? '<div class="why" lang="ja">' + esc(h.info) + '</div>' : '') +
-          (detail && h.pembahasan ? whyHtml(h.pembahasan) : '') +
+          (detail && h.pembahasan ? whyHtml(h.pembahasan, whyOp(h.pilihan, h.kunci)) : '') +
           (detail && (h.skrip || h.audio) ? '<details class="rev-sk"><summary>Skrip & audio</summary>' + skripHtml(h) + '</details>' : '') +
           '</div>';
       }).join('') +
@@ -4688,7 +4769,7 @@
           (x.kunci ? '<div class="sim-ansline ' + (x.benar ? 'ok' : 'ng') + '">Soal no. ' + esc(x.no) + ' — jawabanmu: ' + (x.dipilih ? simOptNo(x.dipilih) : '<i>tidak dijawab</i>') + ' · jawaban benar: ' + simOptNo(x.kunci) + (x.benar ? ' ✅' : ' ❌') + '</div>' : (x.dipilih ? '' : '<p class="sim-kosong">Tidak dijawab</p>')) +
           '<div class="sim-ch">' + ch + '</div>' +
           (x.info ? '<div class="why" lang="ja">' + esc(x.info) + '</div>' : '') +
-          (x.pembahasan ? '<div class="sim-pb"><div class="sim-pb-h">Pembahasan</div>' + whyHtml(x.pembahasan) + '</div>' : '') +
+          (x.pembahasan ? '<div class="sim-pb"><div class="sim-pb-h">Pembahasan</div>' + whyHtml(x.pembahasan, whyOp(x.pilihan, x.kunci)) + '</div>' : '') +
           (x.skrip || x.audio ? skripHtml(x) : '') +
           '</div></section>';
       }).join('') : '<p class="muted">Semua soal di section ini benar. 🎉</p>');
