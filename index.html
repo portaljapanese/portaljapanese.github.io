@@ -144,6 +144,26 @@
   .login-art .stk-login { width: min(230px, 78%); margin: auto auto 0; padding-top: 16px; }
   .login-box { padding: 34px 30px; }
   .login-box h1 { margin-top: 0; }
+  .login-wrap.dft { grid-template-columns: 1fr; max-width: 440px; }
+  .dft-ajak { margin: 14px 0 0; text-align: center; }
+  .dft-ajak[hidden] { display: none; }
+  .dft-ajak .link { background: none; border: 0; padding: 8px 4px; font: inherit; font-weight: 700; color: var(--accent-text); text-decoration: underline; cursor: pointer; }
+  .dft-k { margin: 4px 0 0; font-size: .85rem; color: var(--muted); }
+  .dft-p { display: flex; gap: 8px; align-items: center; }
+  .dft-p input { flex: 1; min-width: 0; }
+  .dft-web { position: absolute; left: -9999px; }
+  .dft #dBtn { margin-top: 20px; }
+  .dft-pita { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0 0 12px; padding: 12px 16px; border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent-text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+  .dft-pita span { margin-left: auto; }
+  .dft-st { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
+  .dft-ok { color: var(--ok); font-weight: 600; margin: 0 0 8px; }
+  .dft-ok:empty { display: none; }
+  .dft-kartu { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px 16px; margin-bottom: 10px; }
+  .dft-siapa { min-width: 0; overflow-wrap: anywhere; }
+  .dft-siapa span { display: block; font-size: .88rem; color: var(--muted); }
+  .dft-kartu select { width: auto; padding: 10px 12px; }
+  .dft-aksi { display: flex; gap: 8px; }
+  @media (max-width: 640px) { .dft-kartu { grid-template-columns: 1fr; } .dft-kartu select { width: 100%; } .dft-aksi .btn { flex: 1; } }
   @media (max-width: 720px) {
     .login-wrap { grid-template-columns: 1fr; margin: 12px 0; }
     .login-art { padding: 20px 20px 0; flex-direction: row; align-items: flex-end; gap: 10px; }
@@ -1507,9 +1527,14 @@
           '<input type="password" id="p" autocomplete="current-password" required>' +
           '<button class="btn block" type="submit" id="loginBtn">Masuk</button>' +
           '<div class="error" id="loginErr" role="alert">' + esc(note || '') + '</div>' +
+          '<p class="dft-ajak" id="dftAjak" hidden>Belum punya akun? <button type="button" class="link" id="dftBuka">Daftar</button></p>' +
         '</form>' +
       '</div>';
     document.getElementById('u').focus();
+    daftarInfo().then(function (d) {
+      var a = document.getElementById('dftAjak'); if (!a || !d || !d.buka) return;
+      a.hidden = false; document.getElementById('dftBuka').addEventListener('click', showDaftar);
+    });
     document.getElementById('loginForm').addEventListener('submit', function (e) {
       e.preventDefault();
       var btn = document.getElementById('loginBtn'), err = document.getElementById('loginErr');
@@ -1520,7 +1545,128 @@
           if (res.dash) pakaiDashboard(res.dash);   // Code.gs baru: isi beranda ikut dikirim saat login (satu kali tunggu)
           else showDashboard();                      // Code.gs lama: ambil beranda terpisah
         })
-        .catch(function (e2) { err.textContent = e2.message; btn.disabled = false; btn.textContent = 'Masuk'; });
+        .catch(function (e2) {
+          err.textContent = e2.message; btn.disabled = false; btn.textContent = 'Masuk';
+          daftarInfo().then(function (d) {   // mungkin akunnya belum disetujui
+            var u = document.getElementById('u'), p = document.getElementById('p');
+            if (d && u && p) call('daftarCek', u.value, p.value).then(function (r) { if (r && r.menunggu) err.textContent = 'Akunmu belum disetujui gurumu. Coba lagi nanti.'; }).catch(function () {});
+          });
+        });
+    });
+  }
+
+  /* ---------- daftar akun baru (server: Daftar.gs; selama belum terpasang, tombolnya tidak muncul) ---------- */
+  function daftarInfo() {
+    if (!state.dftInfo) state.dftInfo = fetch(LMS_API, { method: 'POST', credentials: 'omit', redirect: 'follow', body: JSON.stringify({ fn: 'daftarInfo', args: [] }) })   // tidak lewat call(): jawaban "sesi habis" dari server lama tidak boleh mengeluarkan pengguna
+      .then(function (r) { return r.json(); }).then(function (j) { return j && j.ok && j.r && typeof j.r.buka === 'boolean' ? j.r : null; }).catch(function () { state.dftInfo = null; return null; });
+    return state.dftInfo;
+  }
+  function showDaftar() {
+    app.innerHTML =
+      '<div class="login-wrap dft"><form class="login-box" id="dftForm" autocomplete="on" novalidate>' +
+        '<h1>Daftar akun</h1>' +
+        '<p class="sub">Setelah gurumu menyetujui, kamu bisa masuk.</p>' +
+        '<label for="dNama">Nama lengkap<span class="jp">なまえ</span></label>' +
+        '<input type="text" id="dNama" autocomplete="name" maxlength="50">' +
+        '<label for="dUser">Username<span class="jp">ユーザー名</span></label>' +
+        '<input type="text" id="dUser" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" maxlength="20" aria-describedby="dUserK">' +
+        '<p class="dft-k" id="dUserK">Huruf kecil dan angka, tanpa spasi. Contoh: siti01</p>' +
+        '<label for="dPass">Password<span class="jp">パスワード</span></label>' +
+        '<div class="dft-p"><input type="password" id="dPass" autocomplete="new-password" maxlength="40" aria-describedby="dPassK"><button type="button" class="chipbtn" id="dLihat" aria-pressed="false">Lihat</button></div>' +
+        '<p class="dft-k" id="dPassK">Minimal 6 huruf atau angka. Jangan pakai password email atau akun lain.</p>' +
+        '<label for="dCat">Kelas atau nama guru (boleh kosong)</label>' +
+        '<input type="text" id="dCat" maxlength="60">' +
+        '<div class="dft-web" aria-hidden="true"><label for="dWeb">Web</label><input type="text" id="dWeb" tabindex="-1" autocomplete="off"></div>' +
+        '<button class="btn block" type="submit" id="dBtn">Daftar</button>' +
+        '<div class="error" id="dErr" role="alert"></div>' +
+        '<p class="dft-ajak">Sudah punya akun? <button type="button" class="link" id="dBatal">Masuk</button></p>' +
+      '</form></div>';
+    window.scrollTo(0, 0);
+    var g = function (id) { return document.getElementById(id); };
+    g('dNama').focus();
+    g('dBatal').addEventListener('click', function () { showLogin(); });
+    g('dLihat').addEventListener('click', function () {
+      var b = g('dPass').type === 'password'; g('dPass').type = b ? 'text' : 'password';
+      this.textContent = b ? 'Tutup' : 'Lihat'; this.setAttribute('aria-pressed', b);
+    });
+    g('dUser').addEventListener('input', function () { var v = this.value.toLowerCase().replace(/\s/g, ''); if (v !== this.value) this.value = v; });
+    g('dftForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var nama = g('dNama').value.trim(), u = g('dUser').value.trim().toLowerCase(), p = g('dPass').value, er = g('dErr'), b = g('dBtn');
+      var salah = nama.length < 2 ? ['dNama', 'Tulis nama lengkapmu.']
+        : !/^[a-z][a-z0-9._]{2,19}$/.test(u) ? ['dUser', 'Username 3–20 huruf kecil atau angka, diawali huruf, tanpa spasi.']
+        : !/^[\x21-\x7e]{6,40}$/.test(p) ? ['dPass', 'Password minimal 6 huruf atau angka, tanpa spasi.']
+        : p.toLowerCase() === u ? ['dPass', 'Password jangan sama dengan username.'] : null;
+      if (salah) { er.textContent = salah[1]; g(salah[0]).focus(); return; }
+      b.disabled = true; b.textContent = 'Mengirim…'; er.textContent = '';
+      call('daftarBuat', { nama: nama, username: u, password: p, catatan: g('dCat').value.trim(), web: g('dWeb').value }).then(function (r) {
+        app.innerHTML = '<div class="login-wrap dft"><div class="login-box"><h1>Pendaftaran terkirim</h1>' +
+          '<p>Username kamu: <b>' + esc(r.username) + '</b></p><p>Beri tahu gurumu supaya akunmu disetujui. Setelah itu kamu bisa masuk dengan username dan password tadi.</p>' +
+          '<button class="btn block" type="button" id="dSelesai">Ke halaman masuk</button></div></div>';
+        g('dSelesai').addEventListener('click', function () { showLogin(); g('u').value = r.username; });
+      }).catch(function (x) { er.textContent = x.message; b.disabled = false; b.textContent = 'Daftar'; });
+    });
+  }
+
+  /* sensei: menyetujui akun baru (Rekap nilai → Akun baru) */
+  function daftarGuruMuat() {
+    if (state.dftG !== undefined) { daftarPita(); return; }
+    state.dftG = null;
+    daftarInfo().then(function (d) {
+      if (!d) { state.dftG = undefined; return; }
+      call('daftarList', state.token).then(function (r) { state.dftG = r; daftarPita(); }).catch(function () { state.dftG = undefined; });
+    });
+  }
+  function daftarPita() {
+    var x = document.getElementById('dftPita'), r = state.dftG; if (!x) return;
+    var n = r && r.daftar ? r.daftar.length : 0, di = currentTab === 'rekap' && state.rekapMode === 'akun';
+    x.innerHTML = n && !di ? '<button type="button" class="dft-pita" id="dftLihat"><b>' + n + '</b> akun baru menunggu persetujuan<span aria-hidden="true">→</span></button>' : '';
+    if (n && !di) document.getElementById('dftLihat').addEventListener('click', function () { currentTab = 'rekap'; state.rekapMode = 'akun'; renderDashboard(); });
+    if (r && currentTab === 'rekap' && !document.querySelector('[data-rk="akun"]')) {
+      var t = document.querySelector('.rk-tabs');
+      if (t) { t.insertAdjacentHTML('beforeend', '<button type="button" class="chipbtn" data-rk="akun">Akun baru</button>'); t.lastChild.addEventListener('click', function () { state.rekapMode = 'akun'; renderRekap(); }); }
+    }
+  }
+  function renderAkunBaru() {
+    var p = document.getElementById('panel');
+    p.innerHTML = rekapTabs('akun') + '<div class="loading">Memuat akun baru…</div>'; bindRekapTabs();
+    var gambar = function (r, pesan) {
+      state.dftG = r; daftarPita();
+      if (!document.body.contains(p) || currentTab !== 'rekap' || state.rekapMode !== 'akun') return;
+      p.innerHTML = rekapTabs('akun') +
+        '<p class="dft-st">Pendaftaran <b>' + (r.buka ? 'dibuka' : 'ditutup') + '</b> <button type="button" class="chipbtn" id="dftAtur">' + (r.buka ? 'Tutup pendaftaran' : 'Buka pendaftaran') + '</button></p>' +
+        '<p class="dft-ok" role="status">' + esc(pesan || '') + '</p><div class="error" id="dftErr" role="alert"></div>' +
+        (r.daftar.length ? r.daftar.map(function (a) {
+          return '<div class="dft-kartu" data-id="' + esc(a.id) + '"><div class="dft-siapa"><b>' + esc(a.nama) + '</b><span>' + esc(a.username) + ' · ' + esc(a.waktu) + '</span>' + (a.catatan ? '<span>“' + esc(a.catatan) + '”</span>' : '') + '</div>' +
+            '<select aria-label="Kelas untuk ' + esc(a.nama) + '"><option value="">Pilih kelas…</option>' + r.kelas.map(function (k) { return '<option value="' + esc(k) + '">' + (k === 'SEMUA' ? 'SEMUA (semua materi)' : esc(k)) + '</option>'; }).join('') + '<option value="+">Kelas lain…</option></select>' +
+            '<div class="dft-aksi"><button type="button" class="btn" data-a="ya">Setujui</button><button type="button" class="btn alt" data-a="tidak">Tolak</button></div></div>';
+        }).join('') : '<div class="empty">Tidak ada akun yang menunggu.</div>');
+      bindRekapTabs();
+      var er = document.getElementById('dftErr');
+      var kirim = function (el, janji, pesanOk) {
+        p.querySelectorAll('button, select').forEach(function (b) { b.disabled = true; }); er.textContent = '';
+        janji.then(function (x) { gambar(x, pesanOk); }).catch(function (e) { er.textContent = e.message; p.querySelectorAll('button, select').forEach(function (b) { b.disabled = false; }); er.scrollIntoView({ block: 'center' }); });
+      };
+      document.getElementById('dftAtur').addEventListener('click', function () { state.dftInfo = null; kirim(this, call('daftarAtur', state.token, !r.buka), ''); });
+      p.querySelectorAll('.dft-kartu').forEach(function (k) {
+        var id = k.getAttribute('data-id'), nm = k.querySelector('b').textContent, sel = k.querySelector('select');
+        sel.addEventListener('change', function () {
+          if (sel.value !== '+') return;
+          var x = (prompt('Nama kelas, mis. N5-A') || '').trim(); if (!x) { sel.value = ''; return; }
+          var o = document.createElement('option'); o.value = o.textContent = x; sel.insertBefore(o, sel.lastChild); sel.value = x;
+        });
+        k.querySelector('[data-a="ya"]').addEventListener('click', function () {
+          if (!sel.value || sel.value === '+') { er.textContent = 'Pilih kelas untuk ' + nm + ' dulu.'; sel.focus(); return; }
+          kirim(this, call('daftarSetuju', state.token, id, sel.value), nm + ' sudah disetujui dan bisa masuk.');
+        });
+        k.querySelector('[data-a="tidak"]').addEventListener('click', function () {
+          if (confirm('Tolak pendaftaran ' + nm + '? Datanya dihapus.')) kirim(this, call('daftarTolak', state.token, id), 'Pendaftaran ' + nm + ' ditolak.');
+        });
+      });
+    };
+    call('daftarList', state.token).then(function (r) { gambar(r); }).catch(function (e) {
+      if (currentTab !== 'rekap' || state.rekapMode !== 'akun') return;
+      p.innerHTML = rekapTabs('akun') + '<p class="error">' + esc(e.message) + '</p>'; bindRekapTabs();
     });
   }
 
@@ -1528,7 +1674,7 @@
     if (!expired && typeof fcLogStop === 'function') fcLogStop();
     window._bye = !expired;
     if (state.token && !expired) call('logout', state.token).catch(function () {});
-    state.token = null; store('lms_token', null); state.kur = null; state.kurTmp = null; state.flow = null;
+    state.dftG = undefined; state.rekapMode = null; state.token = null; store('lms_token', null); state.kur = null; state.kurTmp = null; state.flow = null;
     showLogin(expired ? 'Sesi berakhir. Silakan masuk lagi.' : '');
   }
   document.getElementById('logoutBtn').addEventListener('click', function () { signOut(false); });
@@ -1579,7 +1725,7 @@
         (guru ? '' : '<div class="hero-stats"><span><b>' + done.length + '</b>/' + kz.length + ' kuis selesai</span>' +
           (avg !== null ? '<span>Rata-rata <b>' + avg + '</b></span>' : '') + '</div>') +
         '</div>' + stk(pick(STK.hi), 'stk-hero') +
-      '</section>' + (currentTab === 'jadwal' ? '<div id="hofBox"></div>' : '') + (guru ? '' : '<div id="tugasBox"></div>') +
+      '</section>' + (currentTab === 'jadwal' ? '<div id="hofBox"></div>' : '') + (guru ? '<div id="dftPita"></div>' : '<div id="tugasBox"></div>') +
       '<nav class="tabs" role="tablist" aria-label="Menu">' + tabs.map(function (t) {
         return '<button class="tab" role="tab" type="button" data-tab="' + t[0] + '" aria-selected="' + (currentTab === t[0]) + '">' +
           '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICON[t[0]] || '') + '</svg><span class="tl">' + esc(t[1]) + '</span><span class="ts">' + esc(SHORT[t[0]] || t[1]) + '</span><span class="jp">' + t[2] + '</span></button>';
@@ -1593,6 +1739,7 @@
       b.addEventListener('click', function () { currentTab = b.getAttribute('data-tab'); renderDashboard(); });
     });
     if (!guru) loadTugasSaya();
+    if (guru) setTimeout(daftarGuruMuat, state.dftG === undefined ? 1500 : 0);   // setelah beranda tampil, supaya tidak berebut server
     if (currentTab === 'rekap' && guru) renderRekap();
     else if (currentTab === 'tugas' && guru) renderTugasGuru();
     else if (currentTab === 'kuis') renderKuisList();
@@ -6869,7 +7016,8 @@ function deckReopen(m) {
   function rekapTabs(active) {
     return '<div class="rk-tabs"><button type="button" class="chipbtn' + (active === 'kuis' ? ' on' : '') + '" data-rk="kuis">Nilai kuis</button>' +
       '<button type="button" class="chipbtn' + (active === 'latihan' ? ' on' : '') + '" data-rk="latihan">Tes Flashcard</button>' +
-      '<button type="button" class="chipbtn' + (active === 'fc' ? ' on' : '') + '" data-rk="fc">Aktivitas Flashcard</button></div>';
+      '<button type="button" class="chipbtn' + (active === 'fc' ? ' on' : '') + '" data-rk="fc">Aktivitas Flashcard</button>' +
+      (state.dftG || active === 'akun' ? '<button type="button" class="chipbtn' + (active === 'akun' ? ' on' : '') + '" data-rk="akun">Akun baru' + (state.dftG && state.dftG.daftar.length ? ' (' + state.dftG.daftar.length + ')' : '') + '</button>' : '') + '</div>';
   }
   function bindRekapTabs() {
     document.querySelectorAll('[data-rk]').forEach(function (b) {
@@ -6965,6 +7113,7 @@ function deckReopen(m) {
     }).catch(function (e) { p.innerHTML = rekapTabs('fc') + '<p class="error">' + esc(e.message) + '</p>'; bindRekapTabs(); });
   }
   function renderRekap() {
+    if (state.rekapMode === 'akun') { renderAkunBaru(); return; }
     if (state.rekapMode === 'latihan') { renderRekapLatihan(); return; }
     if (state.rekapMode === 'fc') { renderRekapFc(); return; }
     var p = document.getElementById('panel');
