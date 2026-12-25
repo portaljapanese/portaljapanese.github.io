@@ -1500,8 +1500,6 @@
     state.settings = s;
     // simpan judul/logo di perangkat supaya kunjungan berikutnya langsung tampil (tanpa menunggu server)
     try { localStorage.setItem('lms_settings', JSON.stringify(s)); } catch (e) {}
-    var sub = document.querySelector('#loginForm .sub');
-    if (sub && s.subjudul) sub.textContent = s.subjudul;
   }
 
   function setHeaderUser() {
@@ -1524,12 +1522,10 @@
       '<div class="login-wrap">' +
         '<section class="login-art" aria-hidden="true">' +
           '<p class="art-jp">にほんご、<br>いっしょに<br>がんばろう！</p>' +
-          '<p class="art-id">Belajar bahasa Jepang sedikit demi sedikit, setiap hari.</p>' +
           stk(window._bye ? 'itterasshai' : pick(['ittekimasu', 'yoroshiku', 'ganbarou']), 'stk-login') +
         '</section>' +
         '<form class="login-box" id="loginForm" autocomplete="on">' +
           '<h1>Masuk ke kelas</h1>' +
-          '<p class="sub">' + esc(s.subjudul || 'Pakai username dan password dari gurumu.') + '</p>' +
           '<label for="u">Username<span class="jp">ユーザー名</span></label>' +
           '<input type="text" id="u" autocapitalize="none" autocomplete="username" required>' +
           '<label for="p">Password<span class="jp">パスワード</span></label>' +
