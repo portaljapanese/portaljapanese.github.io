@@ -2220,6 +2220,15 @@
         add(s1 || /^[a-d] [^\s!-~]/.test(k) && L[0][0] === 'v' || NEG.test(k) && !s2 ? 'x' : 'p', k);
       });
     };
+    // "A. … C. …" dan "Pilihan A salah: …" dalam satu baris: dipecah per pilihan (hurufnya nanti diganti isi pilihan)
+    if (op && op.pilihan && !op.pilihan.some(function (o) { return /^[A-D][.．]/.test(o || ''); })) {
+      t = String(t || '').replace(/\s*Pilihan ([A-D]) salah:\s*/g, '\n$1 salah: ').split('\n').map(function (l) {
+        l = l.trim().replace(/(^|\s)1, (?=[A-D][,.])/, '$1A, ');
+        if (/^KENAPA SALAH/.test(l)) l = l.replace(/, [2-4] (?=[×〜～ぁ-んァ-ヶ一-龠])/g, ', ').replace(/([.。)）]) ([2-4]) (?=[×〜～ぁ-んァ-ヶ一-龠])/g, '$1\n✗ $2. ');
+        var n = (l.match(/(^|\s)[A-D](, [A-D])*\. /g) || []).length;
+        return n > 1 || /(^|\s)[A-D], [A-D](, [A-D])*\. /.test(l) || /^[A-D](, [A-D])*\. /.test(l) || (n && /^✗/.test(l)) ? l.replace(/(^|\s)([A-D](?:, [A-D])*)\. /g, '\n✗ $2. ') : l;
+      }).join('\n');
+    }
     var rows = String(t || '').split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean), tanda = rows.some(function (l) { return /^(✓|✗|✅|❌|Benar\b|Jawaban:|KENAPA|Pilihan [A-D] benar|Pilihan lain:)/.test(l); });
     rows.forEach(function (l) {
       var m, w = '';
