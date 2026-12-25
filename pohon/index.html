@@ -44,7 +44,13 @@ dialog{border:0;padding:0 10px 10px;margin:auto auto 0;width:100%;max-width:100%
 .dk-top button{white-space:nowrap;font-weight:700;color:var(--accent-text);padding:0 6px}.dk-top .dk-x{background:var(--coral);color:#fff;border-radius:99px;padding:0 18px}
 .dk-bar{display:flex;justify-content:space-between;align-items:center;padding-top:8px;font-weight:700;color:var(--muted)}.dk-bar button{width:64px;text-align:center;font-size:26px;line-height:1;background:var(--surface);border:1px solid var(--border);border-radius:99px;color:var(--text)}.dk-bar button:disabled{opacity:.35}
 .gr>button.z{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;overflow:visible}.gr>button.z.ki{align-items:flex-end}.gr .z small{font:500 13px/1.2 "Zen Kaku Gothic New","Hiragino Sans",sans-serif;color:var(--ink);opacity:.85}@media(min-width:700px){.gr .z small{font-size:14px}}
-.seen{animation:seen 1.6s ease-out}@keyframes seen{0%,55%{background:#ffe07a;box-shadow:0 0 0 6px #ffe07a;color:#14261b;border-radius:4px}}
+.sb{margin-inline:calc(50% - 50vw);width:100vw;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;user-select:none;-webkit-user-select:none}.sb::-webkit-scrollbar{display:none}
+.gr.sbi{margin:0;max-width:none}.sbi .pl{width:28px;height:28px;font-size:13px}.sbi>.lb{width:max-content;max-width:138px;translate:0 -100%;padding:0;line-height:1.2}@media(min-width:900px){.sbi>.lb{max-width:none;font-size:17px}}
+.gr>.hub{translate:-50% -50%;height:auto;min-height:48px;width:max-content;max-width:172px;padding:4px 4px;overflow-wrap:normal;background:none;color:#1c2c12;font-size:23px;line-height:1.1;font-weight:800;text-align:center;text-shadow:none;z-index:2}@media(min-width:900px){.gr>.hub{max-width:210px;font-size:32px}}
+.buka svg{animation:buka .7s cubic-bezier(.2,.7,.2,1)}.buka>button.z,.buka>b,.buka>.pl{animation:muncul .45s .35s both}@keyframes buka{0%{clip-path:inset(0 50%)}100%{clip-path:inset(0)}}@keyframes muncul{0%{opacity:0}}
+.sbi>button.pj span{font-size:13px;line-height:1.2}.sbi>button.pj rt{font-size:7px}@media(min-width:900px){.sbi>button.pj span{font-size:16px}}
+.back.penuh{height:100vh}
+.gr>button.seen{animation:seen 1.6s ease-out}@keyframes seen{0%,55%{background:#ffe07a;box-shadow:0 0 0 6px #ffe07a;color:#14261b;border-radius:4px}}
 @media(min-width:641px){dialog{margin:auto;width:min(1100px,calc((100dvh - 150px)*16/9),calc(100vw - 32px));border-radius:20px}.pd .deck-stage{height:auto;aspect-ratio:16/9}}
 .play{padding-block:16px 40px;display:grid;gap:14px}.play h2{font-size:20px;font-weight:400}
 .opts{background:color-mix(in srgb,var(--bg) 82%,transparent)}.opts button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;border-bottom:1px solid var(--rule);min-height:54px;font-size:21px}.opts .r{color:var(--g)}.opts .w{color:var(--bad);text-decoration:line-through}
@@ -53,10 +59,10 @@ dialog{border:0;padding:0 10px 10px;margin:auto auto 0;width:100%;max-width:100%
 <header><button id="home">文法の木</button><button id="sky"></button><button id="furi"></button></header>
 <main id="app"></main>
 <dialog id="dlg" aria-label="Detail grammar"></dialog>
-<link rel="stylesheet" href="slide.css?v=1223a">
-<script src="data.js?v=1223a"></script>
-<script src="mesin.js?v=1223a"></script>
-<script src="slide.js?v=1223a" async></script>
+<link rel="stylesheet" href="slide.css?v=1225a">
+<script src="data.js?v=1225a"></script>
+<script src="mesin.js?v=1225a"></script>
+<script src="slide.js?v=1225a" async></script>
 <script>
 {
 let PT=null;try{PT=window.parent!==window&&window.parent.SG_POHON||null}catch{}
@@ -70,6 +76,9 @@ const fu=s=>s.replace(/([一-龯々〆ヶ0-9０-９%％]+)\(([ぁ-ん]+)\)/g,'<r
 const core=l=>plain(l.f).replace(/ \(.*/,'');
 const LV=['N5','N4','N3','N2'],KEY='pohon-bunpou-v1',app=document.getElementById('app'),dlg=document.getElementById('dlg');
 let P={d:{},furi:true,lv:LV};try{P={...P,...(PT?PT.muat():JSON.parse(localStorage.getItem(KEY)||'{}'))}}catch{}
+// daun yang pindah pohon tetap membawa tandanya
+ALL.forEach(l=>{if(l.o&&P.d[l.o]){P.d[l.k]=Math.max(P.d[l.k]||0,P.d[l.o]);delete P.d[l.o]}});
+{const F={};ALL.forEach(l=>(F[plain(l.f)]=F[plain(l.f)]||[]).push(l.k));for(const k in P.d)if(!LF[k]){const c=F[k.slice(k.indexOf(':')+1)];if(c&&c.length===1){P.d[c[0]]=Math.max(P.d[c[0]]||0,P.d[k]);delete P.d[k]}}}
 P.lv=LV.filter(v=>P.lv.includes(v));if(!P.lv.length)P.lv=LV;
 for(const l of ALL){const o={jangan:'larangan',taperlu:'harus',tanpa:'cara'}[l.t];if(o&&!P.d[l.k]){const q=P.d[l.k.replace(l.t,o)];if(q)P.d[l.k]=q}}
 const save=()=>{try{PT?PT.simpan(P):localStorage.setItem(KEY,JSON.stringify(P))}catch{}};
@@ -148,7 +157,46 @@ function grow(B){if(!B.length)return '<p class="dim">Tidak ada di level ini.</p>
  const fallen=Array.from({length:big?46:26},(_,i)=>lfp(rnd(i+70)*W,GY-2+rnd(i+90)*24,rnd(i+3)*360,.6+rnd(i+8)*.4,cols[i%cols.length]||CO.N5)).join('');
  const grass=Array.from({length:W/7|0},(_,i)=>`M${i*7+rnd(i)*5} ${GY+3}q${rnd(i+4)*6-3} -${5+rnd(i+6)*9} ${rnd(i+2)*8-4} -${8+rnd(i+6)*10}`).join('');
  return `<div class="gr" style="height:${H}px"><svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${bg}<path d="${grass}" stroke="${K.grass}" stroke-width="1.6" fill="none"/><path d="M0 ${GY}Q${W*.3} ${GY-9} ${W*.55} ${GY-2}T${W} ${GY-3}V${H}H0Z" fill="${K.soil}"/><path d="M${X0} ${GY}H0V${H}H${X0}ZM${W} ${GY-3}H${X1}V${H}H${W}Z" fill="${K.soil}"/>${flora(X0,X1,GY)}<g fill="${WD}">${root}${g}<path d="${brush(T0,base,4,1)}"/></g><path d="${bark}" stroke="#6b4a2d" stroke-width="1.5" fill="none" stroke-linecap="round"/>${fo}${fallen}${lf}</svg>${h}${Array.from({length:9},(_,i)=>`<i class="fall" style="left:${(rnd(i+610)*96).toFixed(0)}%;top:${(4+rnd(i+620)*70).toFixed(0)}%;background:${cols[i%cols.length]||CO.N5};animation-delay:-${(rnd(i+630)*14).toFixed(1)}s"></i>`).join('')}</div>`}
-const G=['karena harus taperlu tapi kalau','tujuan niat semoga larangan jangan','waktu keadaan ada seiring akhirnya','cara tanpa bisa dugaan belumtentu','seperti dasar topik yaitu pandang','hanya tambah banding ekstrem jarang','emosi pantas peduli atau tempat','beri tolong suruh ajak pasif','hormat tanya lalu partikel bentuk'].map(x=>['',x]);
+// ===== Pohon di tengah, dahan menjalar kanan-kiri: dahan = nuansa, makin jauh dari tengah makin tinggi levelnya
+function spread(t){
+ const vw=document.documentElement.clientWidth,big=vw>=900,CW=big?172:142,X0=big?96:60,RH=60,O=40,GAP=big?26:20,LB=big?32:48;
+ const v0=t.b.filter(b=>b.l.some(on)),l0=v0.length===1&&!v0[0].n?[...v0[0].l].filter(on).sort((a,b)=>LV.indexOf(a.lv)-LV.indexOf(b.lv)):[];
+ // satu nuansa saja: daunnya dibagi ke kanan dan kiri
+ const B=(l0.length>1?[0,1].map(q=>({n:'',l:l0.filter((_,i)=>i%2===q)})):t.b).map(b=>({n:b.n,g:LV.map(v=>({v,l:b.l.filter(l=>l.lv===v&&on(l))})).filter(g=>g.l.length)})).filter(b=>b.g.length);
+ if(!B.length)return '<p class="dim">Tidak ada di level ini.</p>';
+ B.forEach(b=>{b.up=Math.max(...b.g.map(g=>Math.ceil(g.l.length/2)));b.dn=Math.max(...b.g.map(g=>g.l.length>>1));b.h=LB+b.up*RH+10+Math.max(b.dn?b.dn*RH+10:0,16)});
+ const CR=big?196:150,y=[CR,CR];B.forEach(b=>{const c=y[1]<=y[0]?1:0;b.d=c?1:-1;b.y=y[c];y[c]+=b.h+GAP});
+ const H=Math.max(...y,innerHeight-(big?150:190))+70,GY=H-34;
+ // sisi yang lebih pendek direnggangkan supaya dahannya tersebar sepanjang batang
+ [-1,1].forEach(d=>{const q=B.filter(b=>b.d===d),z=Math.min(70,(GY-36-y[d>0?1:0])/(q.length+.6));if(z>0)q.forEach((b,i)=>b.y+=z*(i+.5))});
+ const L=d=>Math.max(vw/2,...B.filter(b=>b.d===d).map(b=>X0+b.g.length*CW+14)),W=L(-1)+L(1),cx=L(-1),tx=v=>cx+Math.sin(v/120)*(big?9:5)+Math.sin(v/43)*2,bw=big?58:40,tw=v=>bw*(.42+.58*Math.max(0,(v-70)/(GY-70)));
+ let w='',f='',lf='',h='';
+ B.forEach((b,i)=>{const d=b.d,by=b.y+LB+b.up*RH+10,u1=Math.ceil(b.g[0].l.length/2),x0=cx+d*X0,x1=cx+d*(X0+(b.g.length-1)*CW+CW*.55),wv=j=>Math.sin(j*1.3+i*2)*3;
+  y0=Math.min(by+(big?62:46),GY-24),a=bez([tx(y0),y0],[tx(y0)+d*(big?30:20),y0-8],[x0-d*(big?46:26),by+3],[x0,by],14),n=Math.max(4,Math.round(Math.abs(x1-x0)/26)),z=Array.from({length:n},(_,j)=>[x0+(x1-x0)*(j+1)/n,by+(j<n-1?wv(j):0)]);
+  w+=`<path d="${brush([...a,...z],Math.min(tw(y0)*.62,big?24:18),2.4,i*2+1)}"/>`;
+  a.forEach((q,j)=>{if(j>8&&j%2===0)f+=tuft(q[0]-d*6,q[1]-4,big?5:3,big?13:9,CO[b.g[0].v],i*31+j)});f+=tuft(x1,by,big?9:7,big?17:13,CO[b.g.at(-1).v],i*17+5);
+  const px=v=>d>0?`left:${v.toFixed(0)}px`:`right:${(W-v).toFixed(0)}px;text-align:right`;
+  h+=`<b class="lb" style="top:${by-O-(u1-1)*RH-RH/2-2}px;color:color-mix(in srgb,${CO[b.g[0].v]},${K.dark?'#fff 45%':K.ink+' 62%'});${px(x0-d*4)}">${b.n}</b>`;
+  b.g.forEach((g,k)=>{const X=x0+d*k*CW,c=CO[g.v];
+   h+=`<div class="pl" style="background:${c};left:${(X+d*(k?0:4)-14).toFixed(0)}px;top:${by-14}px">${g.v}</div>`;
+   g.l.forEach((l,j)=>{const u=j%2?1:-1,yy=by+u*(O+(j>>1)*RH),e=[X+d*2,yy];
+    w+=`<path d="${brush(bez([X-d*(k?4:0),by],[X-d*14,by+u*14],[X-d*13,yy-u*6],e,8),3.6,1.2,j+i)}"/>`;lf+=bud(e[0],e[1],d,P.d[l.k]||0,j+i,c);
+    h+=`<button class="z ${d<0?'ki':''}${plain(l.f).length>(big?11:8)?' pj':''}" data-l="${l.k}" lang="ja" style="top:${yy-RH/2+1}px;height:${RH-2}px;width:${CW-28}px;${px(X+d*24)}"><span>${fu(l.f)}</span><small lang="id">${l.s}</small></button>`})})});
+ // batang, akar, mahkota, tanah
+ const T1=[];for(let v=GY+4;v>=66;v-=24)T1.push([tx(v),v]);
+ let tr=`<path d="${brush(T1,bw,bw*.42,2)}"/>`;
+ [-1,1].forEach(d=>[1,.55].forEach((q,i)=>{tr+=`<path d="${brush(bez([tx(GY)+d*bw*.2,GY-bw*.8],[tx(GY)+d*bw*.45,GY-6],[cx+d*bw*.8*q,GY+3],[cx+d*bw*(1.7*q),GY+8+i*5],10),bw*.42,2,i+d)}"/>`}));
+ const c0=CO[LV.find(v=>B.some(b=>b.g.some(g=>g.v===v)))],lv=[...new Set(B.flatMap(b=>b.g.map(g=>g.v)))],rx=big?190:138,ry=big?66:50,my=big?96:74;let kr='';
+ // gumpalan daun: belakang gelap, depan terang; ranting masuk ke mahkota
+ [-1,-.5,.5,1].forEach((k,i)=>tr+=`<path d="${brush(bez([tx(my+ry+44),my+ry+(big?64:48)],[cx+k*8,my+ry+24],[cx+k*rx*.45,my+ry+16],[cx+k*rx*.66,my+ry*.5],10),bw*.3,3,i)}"/>`);
+ const cl=(a,b,q,m)=>{kr+=`<circle cx="${(cx+a*rx).toFixed(0)}" cy="${(my+b*ry).toFixed(0)}" r="${(q*ry).toFixed(0)}" fill="${m}"/>`};
+ const mg=`color-mix(in srgb,${c0},${K.dark?'#0c3a38':K.tr} 34%)`,mt=`color-mix(in srgb,${c0},#fff 20%)`;
+ [[-.8,.3,.52],[-.45,.52,.6],[0,.6,.62],[.45,.52,.6],[.8,.3,.52]].forEach(q=>cl(...q,mg));
+ [[-.74,.08,.5],[-.42,-.28,.66],[0,-.42,.74],[.42,-.28,.66],[.74,.08,.5],[-.34,.2,.66],[.34,.2,.66],[0,.16,.7]].forEach(q=>cl(...q,c0));
+ let kl='';const N=big?54:42;for(let i=0;i<N;i++){const a=i/N*6.283,q=.9+rnd(i)*.2;kl+=tuft(cx+Math.cos(a)*rx*q,my+4+Math.sin(a)*ry*1.08*q,4,big?15:11,CO[rnd(i+70)<.6?lv[0]:lv[i%lv.length]],i+90)}
+ const soil=`<path d="M0 ${H}V${GY+12}Q${cx*.5} ${GY+10} ${cx} ${GY-3}T${W} ${GY+12}V${H}Z" fill="${K.bush}"/>`;
+ return `<div class="sb" id="sb"><div class="gr sbi" style="width:${W}px;height:${H}px" data-cx="${cx}"><svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${soil}<g fill="${K.dark?'#b98a5b':'#96663d'}">${w}${tr}</g>${flora(0,W,GY+14)}${f}${lf}${kr}${kl}</svg>${h}<button class="hub" id="hub" style="left:${cx}px;top:${my}px">${t.n}</button></div></div>`}
+const G=T[0].grup;
 const leaf=(l,x='')=>`<li class="d${P.d[l.k]||0}"><button data-l="${l.k}"><span lang="ja">${fu(l.f)}</span><small>${x||l.lv}</small></button></li>`;
 function hits(){const q=S.q.trim().toLowerCase();
  const r=ALL.filter(l=>on(l)&&[plain(l.f),kana(l.f),l.u,TR[l.t].n].some(x=>x.toLowerCase().includes(q)));
@@ -156,8 +204,8 @@ function hits(){const q=S.q.trim().toLowerCase();
 function woods(){return grow(G.map(([n,x],gi)=>({n,c:K.dark?(gi%2?'#ff9dbd':'#ffc2d6'):(gi%2?'#e8568c':'#f584ac'),rows:x.split(' ').map(i=>TR[i]).filter(t=>leaves(t).length).map(t=>{const a=leaves(t),m=Math.min(...a.map(l=>P.d[l.k]||0));return {t:t.n,a:`data-t="${t.id}"`,s:m===2?2:a.some(l=>P.d[l.k])?1:0}})})).filter(b=>b.rows.length))}
 function home(){return `<div class="top"><input id="q" type="search" placeholder="Cari" aria-label="Cari grammar"><div class="row" style="justify-content:space-between">${lvs()}<button class="act" data-go="quiz">Kuis</button></div></div><div id="res"></div>`}
 function tree(){const t=TR[S.t];
- return `<div class="top"><h1>${t.n}</h1><div class="row" style="justify-content:space-between">${lvs()}<div class="row">${t.b.filter(b=>b.l.some(on)).length>1?'<button class="act" data-go="sort">Susun</button>':''}${leaves(t).some(l=>!l.nq)?'<button class="act" data-go="quiz1">Kuis</button>':''}</div></div></div>
- ${grow([...LV].reverse().filter(v=>P.lv.includes(v)).flatMap(v=>t.b.map(b=>({n:b.n,lv:v,rows:b.l.filter(l=>l.lv===v).map(l=>({t:fu(l.f),z:l.s,ja:1,a:`data-l="${l.k}"`,s:P.d[l.k]||0}))})).filter(b=>b.rows.length)))}`}
+ return `<div class="top"><div class="row" style="justify-content:space-between">${lvs()}<div class="row">${t.b.filter(b=>b.l.some(on)).length>1?'<button class="act" data-go="sort">Susun</button>':''}${leaves(t).some(l=>!l.nq)?'<button class="act" data-go="quiz1">Kuis</button>':''}</div></div></div>
+ ${spread(t)}`}
 // ===== Slide materi Portal, dibuka di atas pohon
 let DK=null;
 // Isi slide: di Portal diambil langsung dari Materi (mengikuti hasil edit sensei), di luar Portal dari slide.js
@@ -180,6 +228,11 @@ function slide(){const st=document.getElementById('stage'),s=DK.s[DK.i];st.inner
 function geser(d){if(!DK||!DK.s.length)return;const n=DK.i+d;if(n>=DK.s.length)return dlg.close();if(n>=0){DK.i=n;slide()}}
 dlg.addEventListener('close',()=>{if(dlg.open)return;const e=DK&&app.querySelector(`[data-l="${CSS.escape(DK.k)}"]`);DK=null;if(e){e.classList.remove('seen');void e.offsetWidth;e.classList.add('seen')}});
 dlg.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='PageDown'){e.preventDefault();geser(1)}else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();geser(-1)}});
+// laptop: tahan & geser dengan mouse
+let GD=0,G0=null;
+document.addEventListener('pointerdown',e=>{GD=0;const b=e.target.closest('#sb');G0=b&&e.pointerType==='mouse'?[e.clientX,b.scrollLeft,b,e.clientY,scrollY]:null});
+document.addEventListener('pointermove',e=>{if(!G0)return;const x=e.clientX-G0[0],y=e.clientY-G0[3];if(Math.abs(x)+Math.abs(y)>6)GD=1;if(GD){G0[2].scrollLeft=G0[1]-x;scrollTo(0,G0[4]-y)}});
+document.addEventListener('pointerup',()=>{G0=null;setTimeout(()=>GD=0)});
 let T0=null;
 dlg.addEventListener('touchstart',e=>{const q=e.touches[0],sl=dlg.querySelector('.sl');T0=[q.clientX,q.clientY,!sl||sl.scrollTop<=0]},{passive:true});
 dlg.addEventListener('touchend',e=>{if(!T0||!DK)return;const q=e.changedTouches[0],dx=q.clientX-T0[0],dy=q.clientY-T0[1],atas=T0[2];T0=null;
@@ -196,8 +249,11 @@ function place(i){const l=LF[S.q[0]];if(l.b===i){S.ok.push(l.k);S.last=l.k;S.q.s
 function startQuiz(one){const id=one?S.t:null,a=sh(ALL.filter(l=>on(l)&&!l.nq&&(!id||l.t===id))).slice(0,10);
  S={v:'quiz',t:id,q:a.map(l=>({k:l.k,o:sh([l,...others(l)]).map(x=>x.k)})),i:0,r:0,p:null};draw(1)}
 const dua=l=>(l.e.match(/\[/g)||[]).length>1;
+// rumpun asal yang artinya berdekatan tidak saling jadi pengecoh
+const RL=T[0].rel,dekat=(a,b)=>a===b||RL[a].includes(b)||RL[b].includes(a);
+const RP={};G.forEach(([n,x])=>x.split(' ').forEach(i=>RP[i]=n));
 function others(l){const t=TR[l.t],mine=new Set(t.b.flatMap(b=>b.l).map(core)),seen=new Set([core(l)]);
- const pool=sh(ALL.filter(x=>!TR[x.t].nq&&!/・/.test(x.f)&&/〜/.test(x.f)===dua(l)&&x.t!==l.t&&!t.x.includes(x.t)&&!TR[x.t].x.includes(l.t)&&!mine.has(core(x))));
+ const pool=sh(ALL.filter(x=>!TR[x.t].nq&&!/・/.test(x.f)&&/〜/.test(x.f)===dua(l)&&x.t!==l.t&&RP[x.t]!==RP[l.t]&&!dekat(x.g,l.g)&&!mine.has(core(x))));
  pool.sort((a,b)=>(b.lv===l.lv)-(a.lv===l.lv));const r=[],ts=new Set;
  for(const x of pool){if(seen.has(core(x))||ts.has(x.t))continue;seen.add(core(x));ts.add(x.t);r.push(x);if(r.length===3)break}return r}
 function quiz(){const q=S.q[S.i];
@@ -208,19 +264,22 @@ function quiz(){const q=S.q[S.i];
  <div id="say" role="status">${dn?`<p>${l.u}</p><div class="row"><button class="act" id="next">Lanjut</button><button class="act" data-l="${l.k}">Detail</button></div>`:`<button class="act" id="back">Berhenti</button>`}</div></div>`}
 
 const res=()=>{const r=document.getElementById('res');if(r)r.innerHTML=S.q?.trim?.()?hits():woods()};
-function draw(top){sky();document.getElementById('home').textContent=S.v!=='home'?'← Semua':PT?'← Keluar':'文法の木';document.body.classList.toggle('nofuri',!P.furi);document.getElementById('furi').textContent='Furigana: '+(P.furi?'nyala':'mati');
- app.innerHTML={home,tree,sort,quiz}[S.v]();if(S.v==='home'){document.getElementById('q').value=S.q;res()}if(S.v==='quiz'){const w=innerWidth,h=innerHeight*.46;app.insertAdjacentHTML('beforeend',`<div class="back"><svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${scene(0,w,h,h-16,3,0)}${flora(0,w,h-8)}</svg></div>`)}if(top)scrollTo(0,0)}
+let SX=null;
+function draw(top){if(top)SX=null;sky();document.getElementById('home').textContent=S.v!=='home'?'← Semua':PT?'← Keluar':'文法の木';document.body.classList.toggle('nofuri',!P.furi);document.getElementById('furi').textContent='Furigana: '+(P.furi?'nyala':'mati');
+ app.innerHTML={home,tree,sort,quiz}[S.v]();if(S.v==='home'){document.getElementById('q').value=S.q;res()}const sb=document.getElementById('sb');if(sb){const c=sb.firstChild;sb.scrollLeft=top||SX==null?c.dataset.cx-sb.clientWidth/2:SX;if(top)c.classList.add('buka');sb.onscroll=()=>{SX=sb.scrollLeft}}
+ if(S.v==='tree'){const w=innerWidth,h=innerHeight;app.insertAdjacentHTML('beforeend',`<div class="back penuh"><svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${scene(0,w,h,h-16,5,1)}</svg></div>`)}
+ if(S.v==='quiz'){const w=innerWidth,h=innerHeight*.46;app.insertAdjacentHTML('beforeend',`<div class="back"><svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${scene(0,w,h,h-16,3,0)}${flora(0,w,h-8)}</svg></div>`)}if(top)scrollTo(0,0)}
 document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;res()}});
 document.addEventListener('click',e=>{if(e.target===dlg)return dlg.close();const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(b.id==='sky'){const o=['','pagi','siang','sore','malam'];P.sky=o[(o.indexOf(P.sky||'')+1)%5];save();draw()}
  else if(b.id==='furi'){P.furi=!P.furi;save();draw()}
  else if(b.id==='home'&&S.v==='home'&&PT)PT.tutup();
- else if(b.id==='home'||b.id==='back'){S={v:'home',q:''};draw(1)}
+ else if(b.id==='home'||b.id==='back'||b.id==='hub'){if(GD)return;S={v:'home',q:''};draw(1)}
  else if(b.id==='close')dlg.close();
  else if(b.id==='dP')geser(-1);else if(b.id==='dX')geser(1);
  else if(b.classList.contains('tx-lihat')){const a=b.nextElementSibling;b.remove();if(a)a.hidden=false;MESIN.pas(document.getElementById('stage'))}
  else if(b.id==='next'){S.i++;S.p=null;draw(1)}
- else if(d.l)detail(d.l);
+ else if(d.l){if(!GD)detail(d.l)}
  else if(d.t){dlg.close();S={v:'tree',t:d.t};draw(1)}
  else if(d.lv){const n=P.lv.includes(d.lv)?P.lv.filter(x=>x!==d.lv):[...P.lv,d.lv];if(n.length)P.lv=n;save();draw()}
  else if(d.b)place(+d.b);

@@ -334,6 +334,15 @@
   .solo > .sn-nav { flex-wrap: nowrap; }
   .solo > .sn-nav .btn { padding-left: 14px; padding-right: 14px; white-space: nowrap; font-size: .92rem; }
   .rev[hidden] { display: none; }
+  .sim-dt > summary { list-style: none; cursor: pointer; display: flex; gap: 10px; align-items: flex-start; }
+  .sim-dt > summary::-webkit-details-marker { display: none; }
+  .sim-dt > summary::after { content: ''; flex: none; width: 8px; height: 8px; margin: 7px 3px 0 auto; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .sim-dt[open] > summary::after { transform: rotate(-135deg); margin-top: 11px; }
+  .sim-dt-p { min-width: 0; }
+  .sim-dt-p > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .sim-dt-p b { color: var(--ok); }
+  .sim-dt[open] > summary { margin-bottom: 10px; }
+  .sim-dt[open] .sim-dt-p > span { display: none; }
   .rev-f { display: flex; gap: 8px; margin: 10px 0 4px; }
   .rev-f .on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
   details.rev > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: start; }
@@ -3190,7 +3199,8 @@
       '<div class="' + cls + '"' + (latin ? '' : ' lang="ja"') + '>' + esc(t) + '</div>';
   }
   function optText(t) {
-    return CJK.test(t) ? '<span class="jp-opt" lang="ja">' + esc(t) + '</span>' : esc(t);
+    // arti berbahasa Indonesia yang menyebut sedikit huruf Jepang tetap memakai ukuran huruf biasa
+    return CJK.test(t) && !/[A-Za-z]{3,}/.test(t) ? '<span class="jp-opt" lang="ja">' + esc(t) + '</span>' : esc(t);
   }
 
   function startKuis(id) {
@@ -4976,6 +4986,12 @@
     }
     return h._lok[x.no] ? ' <small class="sim-lok">(' + esc(h._lok[x.no]) + ')</small>' : '';
   }
+  // jawaban benar untuk baris ringkas: "3. ふくしゅう"
+  function simBenarTeks(x) {
+    var L = x.pilihan || [];
+    for (var i = 0; i < L.length; i++) if (L[i].huruf === x.kunci) return (i + 1) + '. ' + esc(L[i].teks);
+    return 'Benar';
+  }
   // Halaman akhir simulasi: semua soal per section + jawabanmu, jawaban benar, pembahasan, skrip & audio (bisa diulang)
   function simReviewHtml(hasil, hanyaSalah) {
     return hasil.map(function (h) {
@@ -4993,13 +5009,14 @@
           return '<div class="sim-c sim-rc' + cls + '"><b>' + (j + 1) + '</b><span>' + optText(c.teks) + tag + '</span></div>';
         }).join('');
         return head + '<section class="sim-q sim-rv' + (x.benar ? ' ok' : ' ng') + '"><div class="sim-no">' + esc(x.no) + '</div><div class="sim-body">' +
+          (x.benar ? '<details class="sim-dt"><summary><span class="sim-dt-p">' + (x.pertanyaan ? '<span>' + esc(String(x.pertanyaan).replace(/\s+/g, ' ')) + '</span>' : '') + '<b>✓ ' + simBenarTeks(x) + '</b></span></summary>' : '') +
           (simNoLok(h, x) ? '<div class="sim-lok-h">' + simNoLok(h, x) + '</div>' : '') +
           img + (x.pertanyaan ? '<div class="sim-p">' + esc(x.pertanyaan) + '</div>' : '') +
           (x.kunci ? '<div class="sim-ansline ' + (x.benar ? 'ok' : 'ng') + '">Soal no. ' + esc(x.no) + ' — jawabanmu: ' + (x.dipilih ? simOptNo(x.dipilih) : '<i>tidak dijawab</i>') + ' · jawaban benar: ' + simOptNo(x.kunci) + (x.benar ? ' ✅' : ' ❌') + '</div>' : (x.dipilih ? '' : '<p class="sim-kosong">Tidak dijawab</p>')) +
           '<div class="sim-ch">' + ch + '</div>' +
           (x.info ? '<div class="why" lang="ja">' + esc(x.info) + '</div>' : '') +
           (x.pembahasan ? '<div class="sim-pb"><div class="sim-pb-h">Pembahasan</div>' + whyHtml(x.pembahasan, whyOp(x.pilihan, x.kunci, x.dipilih, '1234')) + '</div>' : '') +
-          (x.skrip || x.audio ? skripHtml(x) : '') +
+          (x.skrip || x.audio ? skripHtml(x) : '') + (x.benar ? '</details>' : '') +
           '</div></section>';
       }).join('') : '<p class="muted">Semua soal di section ini benar. 🎉</p>');
     }).join('');
@@ -5785,7 +5802,7 @@
           (!ok && kunci ? ' Jawaban: ' + esc(kunci) : '') +
           (info[0] ? '<div class="infoline" lang="ja">' + esc(info[0]) + (q.baca ? ' <button type="button" class="say" data-say="' + esc(q.baca) + '" aria-label="Dengarkan">🔊</button>' : '') + '</div>' : '') +
           (why ? whyHtml(why, q.pilihan ? { benar: (q.pilihan.filter(function (o) { return o.benar; })[0] || {}).teks || '', salah: q.pilihan.filter(function (o) { return !o.benar; }).map(function (o) { return o.teks; }), pilihan: null, layar: q.pilihan.map(function (o, j) { return { l: 'ABCD'.charAt(j), t: String(o.teks || '').trim(), saya: o === saya && !o.benar }; }) } : null) : '') + '</div>' +
-          '<div class="solo-actions">' + (q.key ? '<button type="button" class="chipbtn" id="hafalBtn">Sudah hafal, jangan tampilkan lagi</button>' : '') + '<button class="btn" type="button" id="next">' + (i + 1 < qs.length ? 'Lanjut →' : 'Lihat hasil') + '</button></div>';
+          '<div class="solo-actions">' + (q.key ? '<button type="button" class="chipbtn" id="hafalBtn" title="Kata ini tidak ditampilkan lagi">Sudah hafal</button>' : '') + '<button class="btn" type="button" id="next">' + (i + 1 < qs.length ? 'Lanjut →' : 'Lihat hasil') + '</button></div>';
         if (q.baca) speak(q.baca);
         var hb = document.getElementById('hafalBtn');
         if (hb) hb.addEventListener('click', function () { hb.disabled = true; hb.textContent = 'Ditandai hafal'; markHafal([q.key], true); });
@@ -15438,7 +15455,7 @@ function sgBodyCerita(box) {
 /* ---------- POHON BUNPOU (halaman /pohon/, dibuka di layar penuh) ----------
    Isi slide diambil dari sheet Materi lewat getMateri, jadi mengikuti hasil edit sensei.
    Tanda per daun disimpan di perangkat. Sheet GameProgres, baris 'pohon': level = 1 + daun terpasang, skor = bunga (benar di kuis). */
-var SP_VERSI = '1223a', SP_JML = 540;       // ganti versi setiap folder /pohon/ berubah
+var SP_VERSI = '1225a', SP_JML = 573;       // ganti versi setiap folder /pohon/ berubah
 function spKunci() { return 'pohon_' + ((state.user && state.user.username) || ''); }
 function spMuat() { try { return JSON.parse(load(spKunci()) || '{}') || {}; } catch (e) { return {}; } }
 var spTunda = 0, spBaru = null;
