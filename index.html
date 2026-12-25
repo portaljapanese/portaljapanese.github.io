@@ -302,9 +302,28 @@
   .why-b .v b { color: var(--ok); } .why-b .x b { color: var(--bad); }
   .why-b .w { border-left: 4px solid var(--warn, #d98a00); } .why-b .w b, .why-b .w i { color: var(--warn, #b87300); }
   .why-b i { font-style: normal; font-weight: 800; }
+  .why-b .x.saya { font-weight: 700; box-shadow: 0 0 0 1.5px var(--bad); border-left-color: var(--bad); }
+  .why-s .x:not(.saya) { font-size: .9em; padding: 5px 11px; }
+  .why-b .why-j { display: block; font-size: .78em; color: var(--bad); }
+  .why-b .why-l { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em; border-radius: 6px; background: var(--surface-3); color: var(--muted); font-style: normal; font-weight: 700; font-size: .78em; vertical-align: 1px; }
   .why-b .k { margin: 0; padding: 1px 4px; line-height: 1.6; }
   .solo-actions { margin-top: 18px; display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; align-items: center; }
   .say { border: 0; background: var(--accent-soft); color: var(--accent-text); border-radius: 50%; width: 32px; height: 32px; cursor: pointer; font-size: .85rem; flex-shrink: 0; }
+  .solo > .sn-nav, #fb > .solo-actions { position: sticky; bottom: 0; z-index: 5; margin: 8px -22px -22px; padding: 10px 22px calc(12px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border); border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+  .sn-nav:empty { display: none !important; }
+  .solo > .sn-nav { flex-wrap: nowrap; }
+  .solo > .sn-nav .btn { padding-left: 14px; padding-right: 14px; white-space: nowrap; font-size: .92rem; }
+  .rev[hidden] { display: none; }
+  .rev-f { display: flex; gap: 8px; margin: 10px 0 4px; }
+  .rev-f .on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+  details.rev > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: start; }
+  details.rev > summary::-webkit-details-marker { display: none; }
+  details.rev > summary::after { content: ''; width: 8px; height: 8px; margin: 7px 3px 0 0; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; }
+  details.rev[open] > summary::after { transform: rotate(-135deg); margin-top: 11px; }
+  .rev-h .qlabel { display: block; }
+  .rev-s { display: block; font-size: .9rem; font-weight: 600; color: var(--bad); }
+  details.rev:not(.wrong) .rev-s { color: var(--ok); }
+  details.rev[open] .rev-s { display: none; }
   .rev-q { font-family: var(--jp); font-size: 1.05rem; }
   @media (max-width: 520px) { .choices { grid-template-columns: 1fr; } .stim.big { font-size: 3rem; } }
 
@@ -2264,21 +2283,62 @@
     });
     return L;
   }
+  // op.layar = [{ l: 'A', t: 'teks', saya: true }] sesuai yang tampil di layar; dipakai untuk menandai "Jawabanmu"
+  // dan supaya pilihan yang panjang cukup disebut hurufnya.
+  function whyCocok(x, op) {   // baris ✗ ini membahas pilihan mana? → { o: [pilihan], sisa: 'alasannya saja' }
+    var z = x.replace(/^["「×]/, ''), kena = [], sisa = null, S = (op.layar || []).filter(function (o) { return o.t && o.t !== op.benar; });
+    var kepala = z.split(/ = |: | \(/)[0].replace(/"$/, '');
+    S.forEach(function (o) {
+      var t = o.t, pd = t.length > 26 ? t.slice(0, 24) + '…' : t, q = z.indexOf(t) === 0 ? t : pd !== t && z.indexOf(pd) === 0 ? pd : '';
+      if (q && !/^[ぁ-んァ-ヶー一-龠々a-z]/.test(z.slice(q.length))) {
+        kena.push(o);
+        var r = z.slice(q.length); if (/^\s*:\s*/.test(r)) sisa = r.replace(/^\s*:\s*/, '');
+      } else if (kepala.split(' / ').indexOf(t) >= 0 || kepala.split(' / ').indexOf(pd) >= 0 || (t.indexOf(kepala) === 0 && t.charAt(kepala.length) === '［')) kena.push(o);
+    });
+    return { o: kena, sisa: kena.length === 1 && kena[0].l && kena[0].t.length > 14 ? sisa : null };
+  }
   function whyHtml(t, op) {
-    var L = whyBaris(t, op), T = { v: '✓', x: '✗', w: '!' };
-    return '<div class="why why-b">' + L.map(function (r) {
-      if (r[0] !== 'p') return '<div class="' + r[0] + '"><b>' + T[r[0]] + '</b><span>' + (r[0] === 'w' ? '<i>Jebakan</i> ' : '') + esc(r[1]) + '</span></div>';
+    var L = whyBaris(t, op), T = { v: '✓', x: '✗', w: '!' }, saya = false;
+    if (op && op.layar) {
+      var bersih = function (x) { return String(x || '').replace(/[\s。.]+$/, ''); };
+      // jawaban benar sudah ditandai hijau di atas: kotak yang isinya cuma mengulang jawaban tidak perlu
+      if (L.filter(function (r) { return r[0] === 'v'; }).length > 1) L = L.filter(function (r) { return r[0] !== 'v' || bersih(r[1]) !== bersih(op.benar); });
+      L.forEach(function (r) { if (r[0] === 'v' && /^[a-z]{3,} [a-z]/.test(r[1])) r[1] = r[1].charAt(0).toUpperCase() + r[1].slice(1); });
+      L.forEach(function (r) {
+        if (r[0] !== 'x') return;
+        var c = whyCocok(r[1], op);
+        if (c.sisa) { r[1] = c.sisa.charAt(0).toUpperCase() + c.sisa.slice(1); r[3] = c.o[0].l; }
+        if (!saya && c.o.some(function (o) { return o.saya; })) saya = r[2] = true;
+      });
+      if (saya) L = L.filter(function (r) { return r[2]; }).concat(L.filter(function (r) { return !r[2]; }));
+    }
+    return '<div class="why why-b' + (saya ? ' why-s' : '') + '">' + L.map(function (r) {
+      if (r[0] !== 'p') return '<div class="' + r[0] + (r[2] ? ' saya' : '') + '"><b>' + T[r[0]] + '</b><span>' + (r[2] ? '<i class="why-j">Jawabanmu</i>' : '') + (r[3] ? '<em class="why-l">' + r[3] + '</em> ' : '') + (r[0] === 'w' ? '<i>Jebakan</i> ' : '') + esc(r[1]) + '</span></div>';
       var m = r[1].match(/^([A-Z][A-Za-z ]{2,14}):\s*(.*)$/);
       return '<p class="k">' + (m ? '<i>' + esc(m[1]) + '</i> ' + esc(m[2]) : esc(r[1])) + '</p>';
     }).join('') + '</div>';
   }
-  function whyOp(P, kunci) {   // P = [{huruf, teks}] sesuai urutan di layar; dikembalikan ke urutan asli A–D
-    var o = [], sal = [], ben = '';
-    (P || []).forEach(function (x) {
+  // P = [{huruf, teks}] sesuai urutan di layar; dikembalikan ke urutan asli A–D. saya = huruf yang dipilih murid, lbl = label di layar.
+  function whyOp(P, kunci, saya, lbl) {
+    var o = [], sal = [], ben = '', layar = [];
+    (P || []).forEach(function (x, j) {
       var h = x && x.huruf, t = x && x.teks; if (!h || !t) return;
       o['ABCD'.indexOf(h)] = t; if (h === kunci) ben = t; else sal.push(t);
+      layar.push({ l: /^\d$/.test(t) ? '' : (lbl || 'ABCD').charAt(j), t: String(t).trim(), saya: !!saya && h === saya && h !== kunci });
     });
-    return { benar: ben, salah: sal, pilihan: o.length ? o : null };
+    return { benar: ben, salah: sal, pilihan: o.length ? o : null, layar: layar };
+  }
+  // setelah menjawab: berhenti di awal pembahasan (bukan di tombol Lanjut)
+  function keHasil(fb, tombol) {
+    if (tombol) try { tombol.focus({ preventScroll: true }); } catch (e) {}
+    if (!fb) return;
+    var top = document.querySelector('header.top'), atas = (top ? Math.max(0, top.getBoundingClientRect().bottom) : 0) + 10;
+    var r = fb.getBoundingClientRect(), bar = tombol && tombol.parentNode ? tombol.parentNode.offsetHeight : 70, lebih = r.bottom - (window.innerHeight - bar - 10), geser = Math.min(lebih, r.top - atas);
+    if (geser > 4) window.scrollBy({ top: geser, behavior: 'smooth' });
+  }
+  function keSoal(box) {   // soal berikutnya: kembali ke awal soal
+    var top = document.querySelector('header.top'), y = box.getBoundingClientRect().top - (top ? top.offsetHeight : 0) - 48;
+    if (y < 0) window.scrollTo(0, Math.max(0, window.scrollY + y));
   }
   // pembahasan: akhir
   // huruf: awal
@@ -3106,9 +3166,9 @@
     }
     function navHtml() {
       var s = list[cur], semua = firstTodo() === -1, h = '';
-      if (cur > 0) h += '<button class="btn alt" type="button" id="snPrev">← Soal sebelumnya</button>';
+      if (cur > 0) h += '<button class="btn alt" type="button" id="snPrev">← Sebelumnya</button>';
       if (isDoneQ(s)) {
-        if (cur < total - 1) h += '<button class="btn' + (semua ? ' alt' : '') + '" type="button" id="snNext">Soal berikutnya →</button>';
+        if (cur < total - 1) h += '<button class="btn' + (semua ? ' alt' : '') + '" type="button" id="snNext">Berikutnya →</button>';
         if (semua) h += '<button class="btn" type="button" id="snDone">Lihat hasil</button>';
       }
       return '<div class="solo-actions sn-nav">' + h + '</div>';
@@ -3123,7 +3183,7 @@
       return '<div class="feedback ' + (r.benar ? 'ok' : 'no') + '">' + stk(pick(r.benar ? STK.ok : STK.no), 'stk-fb') + (r.benar ? 'Benar!' : 'Belum tepat.') +
           (!r.benar && s.tipe === 'isian' ? ' Jawaban: ' + esc(r.teks_kunci) : '') +
           (r.info ? '<div class="infoline" lang="ja">' + esc(r.info) + (r.baca ? ' <button type="button" class="say" data-say="' + esc(r.baca) + '" aria-label="Dengarkan lagi">🔊</button>' : '') + '</div>' : '') +
-          (r.pembahasan ? whyHtml(r.pembahasan, whyOp(s.pilihan, r.kunci)) : '') +
+          (r.pembahasan ? whyHtml(r.pembahasan, whyOp(s.pilihan, r.kunci, r.dipilih)) : '') +
         '</div>' + skripHtml(r);
     }
     function choicesHtml(s) {
@@ -3181,7 +3241,7 @@
           meta();
           bindMedia(fb, false);
           speak(r.baca);
-          var nx = box.querySelector('#snNext') || box.querySelector('#snDone'); if (nx) nx.focus();
+          var nx = box.querySelector('#snNext') || box.querySelector('#snDone'); keHasil(fb, nx);
         }).catch(function (e) {
           document.getElementById('fb').innerHTML = '<p class="error">' + esc(e.message) + '</p>';
           box.querySelectorAll('.choice, #isianIn, #isianBtn').forEach(function (b) { b.disabled = false; });
@@ -3249,6 +3309,7 @@
         if (el) el.classList.add('picked');
         document.getElementById('fb').innerHTML = '<div class="feedback wait">Memeriksa…</div>';
         call('cekJawaban', state.token, k.kuis_id, s.no, val).then(function (r) {
+          if (r.dipilih === undefined) r.dipilih = val;
           done++; if (r.benar) score++;
           queue.shift();
           if (s.tipe !== 'isian') {
@@ -3261,13 +3322,13 @@
             '<div class="feedback ' + (r.benar ? 'ok' : 'no') + '">' + stk(pick(r.benar ? STK.ok : STK.no), 'stk-fb') + (r.benar ? 'Benar!' : 'Belum tepat.') +
               (!r.benar && s.tipe === 'isian' ? ' Jawaban: ' + esc(r.teks_kunci) : '') +
               (r.info ? '<div class="infoline" lang="ja">' + esc(r.info) + (r.baca ? ' <button type="button" class="say" data-say="' + esc(r.baca) + '" aria-label="Dengarkan lagi">🔊</button>' : '') + '</div>' : '') +
-              (r.pembahasan ? whyHtml(r.pembahasan, whyOp(s.pilihan, r.kunci)) : '') +
+              (r.pembahasan ? whyHtml(r.pembahasan, whyOp(s.pilihan, r.kunci, r.dipilih)) : '') +
             '</div>' + skripHtml(r) + '<div class="solo-actions"><button class="btn" type="button" id="next">' + (queue.length ? 'Lanjut →' : 'Lihat hasil') + '</button></div>';
           meta();
           bindMedia(document.getElementById('fb'), false);
           speak(r.baca);
-          var nx = document.getElementById('next'); nx.focus();
-          nx.addEventListener('click', show);
+          var nx = document.getElementById('next'); keHasil(document.getElementById('fb'), nx);
+          nx.addEventListener('click', function () { show(); keSoal(document.getElementById('solo')); });
         }).catch(function (e) {
           document.getElementById('fb').innerHTML = '<p class="error">' + esc(e.message) + '</p>';
         });
@@ -3314,27 +3375,39 @@
           (k2 ? '<em>✅ jawaban benar' + (d ? ' · jawabanmu' : '') + '</em>' : d ? '<em>❌ jawabanmu</em>' : '') + '</div>';
       }).join('') + '</div>';
     };
+    var nSalah = r.hasil.filter(function (h) { return !h.benar; }).length;
     var html = (r.otomatis ? '<p class="error" style="margin-top:0">Jawaban dikumpulkan otomatis karena batas pelanggaran tercapai.</p>' : '') +
       '<div class="result-head">' + stk(r.nilai >= 80 ? pick(['yatta', 'tanoshii', 'sugoi']) : r.nilai >= 50 ? pick(['naruhodo', 'ganbarou', 'iidesune']) : pick(['muzukashii', 'makenai']), 'stk-res') + '<div class="big">' + r.nilai + '</div><div>' +
       '<div style="font-weight:800;font-size:1.1rem">' + esc(r.judul) + '</div>' +
       '<div>Benar ' + r.benar + ' dari ' + r.total + ' soal · percobaan ke-' + r.percobaan_ke + (r.maks ? ' dari ' + r.maks : '') + '</div>' +
       (r.pelanggaran ? '<div>Pelanggaran tercatat: ' + r.pelanggaran + '</div>' : '') +
       '</div></div><h2>Pembahasan</h2>' +
+      (nSalah && nSalah < r.hasil.length && r.hasil[0].teks_kunci !== undefined ? '<div class="rev-f" role="group" aria-label="Saring soal"><button type="button" class="chipbtn on" data-rf="">Semua (' + r.hasil.length + ')</button><button type="button" class="chipbtn" data-rf="1">Salah saja (' + nSalah + ')</button></div>' : '') +
       r.hasil.map(function (h, i) {
-        var detail = h.teks_kunci !== undefined;
-        return '<div class="rev' + (h.benar ? '' : ' wrong') + '">' +
-          '<div>' + (h.label ? '<span class="qlabel">' + esc(h.label) + '</span><br>' : '') + '<strong>' + (i + 1) + '. </strong><span class="rev-q" lang="ja">' + esc(h.pertanyaan) + '</span></div>' +
-          (detail && h.gambar ? mediaHtml({ gambar: h.gambar }) : '') +
-          '<div class="ans">' + (h.benar ? 'Benar' : 'Salah') + ' — jawabanmu: ' + (h.teks_dipilih ? (h.dipilih ? opsi(h, h.dipilih, h.teks_dipilih) : optText(h.teks_dipilih)) : '(kosong)') +
-          (detail && !h.benar ? ' · jawaban benar: ' + (h.kunci ? opsi(h, h.kunci, h.teks_kunci) : '<strong>' + optText(h.teks_kunci) + '</strong>') : '') + '</div>' +
-          (detail ? daftar(h) : '') +
-          (detail && h.info ? '<div class="why" lang="ja">' + esc(h.info) + '</div>' : '') +
-          (detail && h.pembahasan ? whyHtml(h.pembahasan, whyOp(h.pilihan, h.kunci)) : '') +
-          (detail && (h.skrip || h.audio) ? '<details class="rev-sk"><summary>Skrip & audio</summary>' + skripHtml(h) + '</details>' : '') +
-          '</div>';
+        var detail = h.teks_kunci !== undefined, op = detail ? daftar(h) : '', u = urut[String(h.no)];
+        var P = (h.pilihan || []).slice(); if (u) P.sort(function (a, b) { return u.indexOf(a.huruf) - u.indexOf(b.huruf); });
+        var jawab = '<div class="ans">' + (h.benar ? 'Benar' : 'Salah') + ' — jawabanmu: ' + (h.teks_dipilih ? (h.dipilih ? opsi(h, h.dipilih, h.teks_dipilih) : optText(h.teks_dipilih)) : '(kosong)') +
+          (detail && !h.benar ? ' · jawaban benar: ' + (h.kunci ? opsi(h, h.kunci, h.teks_kunci) : '<strong>' + optText(h.teks_kunci) + '</strong>') : '') + '</div>';
+        var kepala = '<span class="rev-h">' + (h.label ? '<span class="qlabel">' + esc(h.label) + '</span>' : '') + '<strong>' + (i + 1) + '. </strong><span class="rev-q" lang="ja">' + esc(h.pertanyaan) + '</span>' +
+          (detail ? '<span class="rev-s">' + (h.benar ? '✓ ' : '✗ ') + optText(h.benar ? h.teks_kunci : h.teks_dipilih || '(kosong)') + '</span>' : '') + '</span>';
+        if (!detail) return '<div class="rev' + (h.benar ? '' : ' wrong') + '">' + kepala + jawab + '</div>';
+        return '<details class="rev' + (h.benar ? '' : ' wrong') + '"' + (h.benar ? '' : ' open') + '><summary>' + kepala + '</summary>' +
+          (h.gambar ? mediaHtml({ gambar: h.gambar }) : '') +
+          (op ? (h.teks_dipilih ? '' : '<div class="ans">Tidak dijawab</div>') + op : jawab) +
+          (h.info ? '<div class="why" lang="ja">' + esc(h.info) + '</div>' : '') +
+          (h.pembahasan ? whyHtml(h.pembahasan, whyOp(P, h.kunci, h.dipilih)) : '') +
+          (h.skrip || h.audio ? '<details class="rev-sk"><summary>Skrip & audio</summary>' + skripHtml(h) + '</details>' : '') +
+          '</details>';
       }).join('') +
       (flowPos() ? '<div class="next-box">' + nextBtnHtml(false) + '<button class="btn alt" type="button" id="done">' + (keJadwal ? 'Kembali ke jadwal' : 'Kembali ke daftar kuis') + '</button></div>' : '<p style="margin-top:24px"><button class="btn" type="button" id="done">Kembali ke daftar kuis</button></p>');
     app.innerHTML = html;
+    app.querySelectorAll('[data-rf]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var sj = b.getAttribute('data-rf') === '1';
+        app.querySelectorAll('[data-rf]').forEach(function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
+        app.querySelectorAll('.rev').forEach(function (x) { x.hidden = sj && !x.classList.contains('wrong'); });
+      });
+    });
     app.querySelectorAll('.rev > .q-img[data-img]').forEach(function (el) {
       loadMedia(el.getAttribute('data-img')).then(function (uri) { el.innerHTML = '<img src="' + uri + '" alt="Gambar soal">'; })
         .catch(function (e) { el.innerHTML = '<span class="error">' + esc(e.message) + '</span>'; });
@@ -4778,7 +4851,7 @@
           (x.kunci ? '<div class="sim-ansline ' + (x.benar ? 'ok' : 'ng') + '">Soal no. ' + esc(x.no) + ' — jawabanmu: ' + (x.dipilih ? simOptNo(x.dipilih) : '<i>tidak dijawab</i>') + ' · jawaban benar: ' + simOptNo(x.kunci) + (x.benar ? ' ✅' : ' ❌') + '</div>' : (x.dipilih ? '' : '<p class="sim-kosong">Tidak dijawab</p>')) +
           '<div class="sim-ch">' + ch + '</div>' +
           (x.info ? '<div class="why" lang="ja">' + esc(x.info) + '</div>' : '') +
-          (x.pembahasan ? '<div class="sim-pb"><div class="sim-pb-h">Pembahasan</div>' + whyHtml(x.pembahasan, whyOp(x.pilihan, x.kunci)) + '</div>' : '') +
+          (x.pembahasan ? '<div class="sim-pb"><div class="sim-pb-h">Pembahasan</div>' + whyHtml(x.pembahasan, whyOp(x.pilihan, x.kunci, x.dipilih, '1234')) + '</div>' : '') +
           (x.skrip || x.audio ? skripHtml(x) : '') +
           '</div></section>';
       }).join('') : '<p class="muted">Semua soal di section ini benar. 🎉</p>');
@@ -5554,7 +5627,7 @@
         ? '<div class="isian-row"><input type="text" class="isian" id="isianIn" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="romaji / ひらがな" aria-label="Jawaban"><button class="btn" type="button" id="isianBtn">Jawab</button></div>'
         : '<div class="choices">' + q.pilihan.map(function (o, j) { return '<button type="button" class="choice" data-j="' + j + '"><b>' + 'ABCD'.charAt(j) + '</b>' + optText(o.teks) + '</button>'; }).join('') + '</div>') +
         '<div id="fb"></div>';
-      function done(ok) {
+      function done(ok, saya) {
         if (ok) score++; else wrong.push(q);
         if (FCLOG === lg) { lg.dilihat[i] = 1; if (ok) lg.hafal++; }
         box.querySelectorAll('.choice, #isianIn, #isianBtn').forEach(function (b) { b.disabled = true; });
@@ -5564,12 +5637,12 @@
         document.getElementById('fb').innerHTML = '<div class="feedback ' + (ok ? 'ok' : 'no') + '">' + stk(pick(ok ? STK.ok : STK.no), 'stk-fb') + (ok ? 'Benar!' : 'Belum tepat.') +
           (!ok && kunci ? ' Jawaban: ' + esc(kunci) : '') +
           (info[0] ? '<div class="infoline" lang="ja">' + esc(info[0]) + (q.baca ? ' <button type="button" class="say" data-say="' + esc(q.baca) + '" aria-label="Dengarkan">🔊</button>' : '') + '</div>' : '') +
-          (why ? whyHtml(why) : '') + '</div>' +
+          (why ? whyHtml(why, q.pilihan ? { benar: (q.pilihan.filter(function (o) { return o.benar; })[0] || {}).teks || '', salah: q.pilihan.filter(function (o) { return !o.benar; }).map(function (o) { return o.teks; }), pilihan: null, layar: q.pilihan.map(function (o, j) { return { l: 'ABCD'.charAt(j), t: String(o.teks || '').trim(), saya: o === saya && !o.benar }; }) } : null) : '') + '</div>' +
           '<div class="solo-actions">' + (q.key ? '<button type="button" class="chipbtn" id="hafalBtn">Sudah hafal, jangan tampilkan lagi</button>' : '') + '<button class="btn" type="button" id="next">' + (i + 1 < qs.length ? 'Lanjut →' : 'Lihat hasil') + '</button></div>';
         if (q.baca) speak(q.baca);
         var hb = document.getElementById('hafalBtn');
         if (hb) hb.addEventListener('click', function () { hb.disabled = true; hb.textContent = 'Ditandai hafal'; markHafal([q.key], true); });
-        var nx = document.getElementById('next'); nx.focus(); nx.addEventListener('click', function () { i++; show(); });
+        var nx = document.getElementById('next'); keHasil(document.getElementById('fb'), nx); nx.addEventListener('click', function () { i++; show(); keSoal(box); });
         meta();
       }
       if (q.tipe === 'isian') {
@@ -5583,7 +5656,7 @@
             var o = q.pilihan[Number(b.getAttribute('data-j'))];
             box.querySelectorAll('.choice').forEach(function (x) { if (q.pilihan[Number(x.getAttribute('data-j'))].benar) x.classList.add('right'); });
             if (!o.benar) b.classList.add('wrong');
-            done(o.benar);
+            done(o.benar, o);
           });
         });
       }
