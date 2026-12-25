@@ -2204,7 +2204,7 @@
   }
   function whyBaris(t, op) {
     var L = [], add = function (k, x) { x = String(x).replace(/^[\s:：]+/, '').trim(); if (x) L.push([k, x]); };
-    var NEG = /\bsalah\b(?! satu)|✗|tidak (gramatikal|cocok|dipakai|bisa|boleh|masuk akal|logis|membentuk|sesuai|tepat|ada bentuk|pernah|menempel|lazim|alami)|bukan (ungkapan|bentuk|kata)|tidak (?=[^.]*\b(ke|di) sini)|bertentangan|kebalikan|jadi aneh/i;
+    var NEG = /\bsalah\b(?! satu)|✗|tidak (gramatikal|cocok|dipakai|bisa|boleh|masuk akal|logis|membentuk|sesuai|tepat|ada bentuk|pernah|menempel|lazim|alami)|bukan (ungkapan|bentuk|kata)|tidak (?=[^.]*\b(ke|di) sini)|bertentangan|kebalikan|jadi aneh|^(Bukan|Tanpa) /i;
     var sal = (/Urutan/.test(t) ? [] : op && op.salah || []).filter(Boolean), ben = op && op.benar || '';
     var awal = function (x, w) { return w && x.replace(/^[「（(]/, '').indexOf(w) === 0; };
     var bebas = function (x, lanjut) {
