@@ -1609,7 +1609,7 @@
       b.disabled = true; b.textContent = 'Mengirim…'; er.textContent = '';
       call('daftarBuat', { nama: nama, email: em, username: u, password: p, catatan: g('dCat').value.trim(), web: g('dWeb').value }).then(function (r) {
         app.innerHTML = '<div class="login-wrap dft"><div class="login-box"><h1>Pendaftaran terkirim</h1>' +
-          '<p>Username kamu: <b>' + esc(r.username) + '</b></p><p>Beri tahu gurumu supaya akunmu disetujui. Setelah itu kamu bisa masuk dengan username dan password tadi.</p>' +
+          '<p>Username kamu: <b>' + esc(r.username) + '</b></p><p>' + (adaEmail ? 'Tunggu gurumu menyetujui akunmu. Kabarnya dikirim ke <b>' + esc(em) + '</b>. Kalau tidak ada, cek folder Spam.' : 'Beri tahu gurumu supaya akunmu disetujui. Setelah itu kamu bisa masuk dengan username dan password tadi.') + '</p>' +
           '<button class="btn block" type="button" id="dSelesai">Ke halaman masuk</button></div></div>';
         g('dSelesai').addEventListener('click', function () { showLogin(); g('u').value = r.username; });
       }).catch(function (x) { er.textContent = x.message; b.disabled = false; b.textContent = 'Daftar'; });
@@ -1653,7 +1653,7 @@
       var er = document.getElementById('dftErr');
       var kirim = function (el, janji, pesanOk) {
         p.querySelectorAll('button, select').forEach(function (b) { b.disabled = true; }); er.textContent = '';
-        janji.then(function (x) { gambar(x, pesanOk); }).catch(function (e) { er.textContent = e.message; p.querySelectorAll('button, select').forEach(function (b) { b.disabled = false; }); er.scrollIntoView({ block: 'center' }); });
+        janji.then(function (x) { gambar(x, pesanOk + (x.surat === 'ya' ? ' Email pemberitahuan sudah dikirim.' : x.surat === 'gagal' ? ' Email pemberitahuan gagal terkirim, jadi beri tahu muridnya langsung.' : '')); }).catch(function (e) { er.textContent = e.message; p.querySelectorAll('button, select').forEach(function (b) { b.disabled = false; }); er.scrollIntoView({ block: 'center' }); });
       };
       document.getElementById('dftAtur').addEventListener('click', function () { state.dftInfo = null; kirim(this, call('daftarAtur', state.token, !r.buka), ''); });
       p.querySelectorAll('.dft-kartu').forEach(function (k) {
