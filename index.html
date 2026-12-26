@@ -1573,7 +1573,7 @@
         '<label for="dNama">Nama lengkap<span class="jp">なまえ</span></label>' +
         '<input type="text" id="dNama" autocomplete="name" maxlength="50">' +
         '<label for="dUser">Username<span class="jp">ユーザー名</span></label>' +
-        '<input type="text" id="dUser" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" maxlength="20">' +
+        '<input type="text" id="dUser" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" maxlength="50">' +
         '<label for="dPass">Password<span class="jp">パスワード</span></label>' +
         '<div class="dft-p"><input type="password" id="dPass" autocomplete="new-password" maxlength="100"><button type="button" class="chipbtn" id="dLihat" aria-pressed="false">Lihat</button></div>' +
         '<label for="dCat">Kelas atau nama guru (boleh kosong)</label>' +
@@ -1591,12 +1591,16 @@
       var b = g('dPass').type === 'password'; g('dPass').type = b ? 'text' : 'password';
       this.textContent = b ? 'Tutup' : 'Lihat'; this.setAttribute('aria-pressed', b);
     });
-    g('dUser').addEventListener('input', function () { var v = this.value.toLowerCase().replace(/\s/g, ''); if (v !== this.value) this.value = v; });
+    var SPASI = 'Username tidak bisa pakai spasi.';
+    g('dUser').addEventListener('input', function () {
+      var v = this.value.toLowerCase(), er = g('dErr'); if (v !== this.value) this.value = v;
+      if (/\s/.test(v.trim())) er.textContent = SPASI; else if (er.textContent === SPASI) er.textContent = '';
+    });
     g('dftForm').addEventListener('submit', function (e) {
       e.preventDefault();
       var nama = g('dNama').value.trim(), u = g('dUser').value.trim().toLowerCase(), p = g('dPass').value, er = g('dErr'), b = g('dBtn');
       var salah = nama.length < 2 ? ['dNama', 'Tulis nama lengkapmu.']
-        : !/^[a-z][a-z0-9._]{2,19}$/.test(u) ? ['dUser', 'Username 3–20 huruf kecil atau angka, diawali huruf, tanpa spasi.']
+        : !u ? ['dUser', 'Isi usernamenya.'] : /\s/.test(u) ? ['dUser', SPASI]
         : !p.trim() ? ['dPass', 'Isi passwordnya.'] : null;
       if (salah) { er.textContent = salah[1]; g(salah[0]).focus(); return; }
       b.disabled = true; b.textContent = 'Mengirim…'; er.textContent = '';
