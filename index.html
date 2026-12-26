@@ -1570,15 +1570,12 @@
     app.innerHTML =
       '<div class="login-wrap dft"><form class="login-box" id="dftForm" autocomplete="on" novalidate>' +
         '<h1>Daftar akun</h1>' +
-        '<p class="sub">Setelah gurumu menyetujui, kamu bisa masuk.</p>' +
         '<label for="dNama">Nama lengkap<span class="jp">なまえ</span></label>' +
         '<input type="text" id="dNama" autocomplete="name" maxlength="50">' +
         '<label for="dUser">Username<span class="jp">ユーザー名</span></label>' +
-        '<input type="text" id="dUser" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" maxlength="20" aria-describedby="dUserK">' +
-        '<p class="dft-k" id="dUserK">Huruf kecil dan angka, tanpa spasi. Contoh: siti01</p>' +
+        '<input type="text" id="dUser" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" maxlength="20">' +
         '<label for="dPass">Password<span class="jp">パスワード</span></label>' +
-        '<div class="dft-p"><input type="password" id="dPass" autocomplete="new-password" maxlength="40" aria-describedby="dPassK"><button type="button" class="chipbtn" id="dLihat" aria-pressed="false">Lihat</button></div>' +
-        '<p class="dft-k" id="dPassK">Minimal 6 huruf atau angka. Jangan pakai password email atau akun lain.</p>' +
+        '<div class="dft-p"><input type="password" id="dPass" autocomplete="new-password" maxlength="100"><button type="button" class="chipbtn" id="dLihat" aria-pressed="false">Lihat</button></div>' +
         '<label for="dCat">Kelas atau nama guru (boleh kosong)</label>' +
         '<input type="text" id="dCat" maxlength="60">' +
         '<div class="dft-web" aria-hidden="true"><label for="dWeb">Web</label><input type="text" id="dWeb" tabindex="-1" autocomplete="off"></div>' +
@@ -1600,8 +1597,7 @@
       var nama = g('dNama').value.trim(), u = g('dUser').value.trim().toLowerCase(), p = g('dPass').value, er = g('dErr'), b = g('dBtn');
       var salah = nama.length < 2 ? ['dNama', 'Tulis nama lengkapmu.']
         : !/^[a-z][a-z0-9._]{2,19}$/.test(u) ? ['dUser', 'Username 3–20 huruf kecil atau angka, diawali huruf, tanpa spasi.']
-        : !/^[\x21-\x7e]{6,40}$/.test(p) ? ['dPass', 'Password minimal 6 huruf atau angka, tanpa spasi.']
-        : p.toLowerCase() === u ? ['dPass', 'Password jangan sama dengan username.'] : null;
+        : !p.trim() ? ['dPass', 'Isi passwordnya.'] : null;
       if (salah) { er.textContent = salah[1]; g(salah[0]).focus(); return; }
       b.disabled = true; b.textContent = 'Mengirim…'; er.textContent = '';
       call('daftarBuat', { nama: nama, username: u, password: p, catatan: g('dCat').value.trim(), web: g('dWeb').value }).then(function (r) {
