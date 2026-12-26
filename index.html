@@ -1538,7 +1538,7 @@
     document.getElementById('u').focus();
     daftarInfo().then(function (d) {
       var a = document.getElementById('dftAjak'); if (!a || !d || !d.buka) return;
-      a.hidden = false; document.getElementById('dftBuka').addEventListener('click', showDaftar);
+      a.hidden = false; document.getElementById('dftBuka').addEventListener('click', function () { showDaftar(d); });
     });
     document.getElementById('loginForm').addEventListener('submit', function (e) {
       e.preventDefault();
@@ -1566,12 +1566,14 @@
       .then(function (r) { return r.json(); }).then(function (j) { return j && j.ok && j.r && typeof j.r.buka === 'boolean' ? j.r : null; }).catch(function () { state.dftInfo = null; return null; });
     return state.dftInfo;
   }
-  function showDaftar() {
+  function showDaftar(info) {
+    var adaEmail = !!(info && info.email);   // kolom email baru muncul kalau server sudah bisa menyimpannya
     app.innerHTML =
       '<div class="login-wrap dft"><form class="login-box" id="dftForm" autocomplete="on" novalidate>' +
         '<h1>Daftar akun</h1>' +
         '<label for="dNama">Nama lengkap<span class="jp">なまえ</span></label>' +
         '<input type="text" id="dNama" autocomplete="name" maxlength="50">' +
+        (adaEmail ? '<label for="dEmail">Email<span class="jp">メール</span></label><input type="text" inputmode="email" id="dEmail" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="email" maxlength="100">' : '') +
         '<label for="dUser">Username<span class="jp">ユーザー名</span></label>' +
         '<input type="text" id="dUser" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" maxlength="50">' +
         '<label for="dPass">Password<span class="jp">パスワード</span></label>' +
@@ -1598,13 +1600,14 @@
     });
     g('dftForm').addEventListener('submit', function (e) {
       e.preventDefault();
-      var nama = g('dNama').value.trim(), u = g('dUser').value.trim().toLowerCase(), p = g('dPass').value, er = g('dErr'), b = g('dBtn');
+      var nama = g('dNama').value.trim(), u = g('dUser').value.trim().toLowerCase(), p = g('dPass').value, em = adaEmail ? g('dEmail').value.trim() : '', er = g('dErr'), b = g('dBtn');
       var salah = nama.length < 2 ? ['dNama', 'Tulis nama lengkapmu.']
+        : adaEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em) ? ['dEmail', em ? 'Emailnya belum benar. Periksa lagi.' : 'Isi emailnya.']
         : !u ? ['dUser', 'Isi usernamenya.'] : /\s/.test(u) ? ['dUser', SPASI]
         : !p.trim() ? ['dPass', 'Isi passwordnya.'] : null;
       if (salah) { er.textContent = salah[1]; g(salah[0]).focus(); return; }
       b.disabled = true; b.textContent = 'Mengirim…'; er.textContent = '';
-      call('daftarBuat', { nama: nama, username: u, password: p, catatan: g('dCat').value.trim(), web: g('dWeb').value }).then(function (r) {
+      call('daftarBuat', { nama: nama, email: em, username: u, password: p, catatan: g('dCat').value.trim(), web: g('dWeb').value }).then(function (r) {
         app.innerHTML = '<div class="login-wrap dft"><div class="login-box"><h1>Pendaftaran terkirim</h1>' +
           '<p>Username kamu: <b>' + esc(r.username) + '</b></p><p>Beri tahu gurumu supaya akunmu disetujui. Setelah itu kamu bisa masuk dengan username dan password tadi.</p>' +
           '<button class="btn block" type="button" id="dSelesai">Ke halaman masuk</button></div></div>';
@@ -1642,7 +1645,7 @@
         '<p class="dft-st">Pendaftaran <b>' + (r.buka ? 'dibuka' : 'ditutup') + '</b> <button type="button" class="chipbtn" id="dftAtur">' + (r.buka ? 'Tutup pendaftaran' : 'Buka pendaftaran') + '</button></p>' +
         '<p class="dft-ok" role="status">' + esc(pesan || '') + '</p><div class="error" id="dftErr" role="alert"></div>' +
         (r.daftar.length ? r.daftar.map(function (a) {
-          return '<div class="dft-kartu" data-id="' + esc(a.id) + '"><div class="dft-siapa"><b>' + esc(a.nama) + '</b><span>' + esc(a.username) + ' · ' + esc(a.waktu) + '</span>' + (a.catatan ? '<span>“' + esc(a.catatan) + '”</span>' : '') + '</div>' +
+          return '<div class="dft-kartu" data-id="' + esc(a.id) + '"><div class="dft-siapa"><b>' + esc(a.nama) + '</b><span>' + esc(a.username) + ' · ' + esc(a.waktu) + '</span>' + (a.email ? '<span>' + esc(a.email) + '</span>' : '') + (a.catatan ? '<span>“' + esc(a.catatan) + '”</span>' : '') + '</div>' +
             '<select aria-label="Kelas untuk ' + esc(a.nama) + '"><option value="">Pilih kelas…</option>' + r.kelas.map(function (k) { return '<option value="' + esc(k) + '">' + (k === 'SEMUA' ? 'SEMUA (semua materi)' : esc(k)) + '</option>'; }).join('') + '<option value="+">Kelas lain…</option></select>' +
             '<div class="dft-aksi"><button type="button" class="btn" data-a="ya">Setujui</button><button type="button" class="btn alt" data-a="tidak">Tolak</button></div></div>';
         }).join('') : '<div class="empty">Tidak ada akun yang menunggu.</div>');
