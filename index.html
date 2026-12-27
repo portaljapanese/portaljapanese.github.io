@@ -408,10 +408,16 @@
   .rkl-nl b { display: block; font-size: 1.35rem; line-height: 1.15; }
   .rkl-cak { min-width: 0; } .rkl-cak summary { cursor: pointer; list-style: none; } .rkl-cak summary::-webkit-details-marker { display: none; }
   .rkl-cak summary b { color: var(--accent-text); white-space: nowrap; } .rkl-cak[open] summary b { display: none; }
-  .wkt-a { display: inline-block; margin-right: 12px; font-size: .88rem; color: var(--muted); white-space: nowrap; } .wkt-a b { color: var(--text); }
-  .wkt-d summary { cursor: pointer; list-style: none; line-height: 1.7; } .wkt-d summary::-webkit-details-marker { display: none; }
-  .wkt-h { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 0 8px; padding: 6px 0; border-top: 1px solid var(--border); font-size: .88rem; } .wkt-h > span, .wkt-h > b { white-space: nowrap; } .wkt-h > span { color: var(--muted); } .wkt-h > div { grid-column: 1 / -1; }
-  .wkt-d[open] summary { padding-bottom: 6px; }
+.rkl li.wkt-0 { display: block; padding: 0; }
+  .wkt-0 summary, .wkt-k { display: flex; align-items: center; gap: 12px; } .wkt-0 summary { cursor: pointer; list-style: none; } .wkt-0 summary::-webkit-details-marker { display: none; }
+  .wkt-m > summary, .wkt-k { padding: 14px 16px; } .wkt-m > summary:hover { background: var(--accent-soft); }
+  .wkt-n { flex: 1; min-width: 0; overflow-wrap: anywhere; } .wkt-n small { margin-left: 8px; color: var(--muted); font-size: .8rem; }
+  .wkt-t { white-space: nowrap; font-variant-numeric: tabular-nums; } .wkt-m > summary .wkt-t { font-size: 1.15rem; } .wkt-k .wkt-t { color: var(--muted); font-weight: 500; margin-right: 22px; }
+  .wkt-c { width: 10px; color: var(--muted); font-size: 1.2rem; line-height: 1; transition: transform .15s; } details[open] > summary > .wkt-c { transform: rotate(90deg); }
+  .wkt-m > .wkt-i { padding: 4px 16px 14px; } .wkt-i h4 { margin: 14px 0 2px; font-size: .8rem; color: var(--muted); font-weight: 600; }
+  .wkt-a { display: grid; grid-template-columns: 78px minmax(0, 1fr) 76px; gap: 10px; align-items: center; padding: 4px 0; font-size: .9rem; } .wkt-a b { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .wkt-a i { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; } .wkt-a u { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+  .wkt-h { border-top: 1px solid var(--border); font-size: .92rem; } .wkt-h > summary { padding: 9px 0; } .wkt-h > .wkt-i { padding: 0 0 10px; }
   .rkl.aktif { border-color: var(--ok); margin-bottom: 16px; }
   .rkl-h { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: .95rem; }
   .rkl-h i { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); }
@@ -7288,10 +7294,11 @@ function deckReopen(m) {
   /* Waktu belajar per murid (sheet "Waktu") */
   var WK_NAMA = { materi: 'Materi', kuis: 'Kuis', flashcard: 'Flashcard', jlpt: 'JLPT', ngobrol: 'Ngobrol', arena: 'Arena', game: 'Game', lainnya: 'Lainnya' };
   function wkLama(m) { m = Math.round(m); return m < 1 ? '< 1 mnt' : m < 60 ? m + ' mnt' : Math.floor(m / 60) + ' j' + (m % 60 ? ' ' + m % 60 + ' m' : ''); }
-  function wkRinci(o) {
-    return Object.keys(WK_NAMA).filter(function (k) { return o[k] > 0; }).sort(function (a, b) { return o[b] - o[a]; })
-      .map(function (k) { return '<span class="wkt-a">' + WK_NAMA[k] + ' <b>' + wkLama(o[k]) + '</b></span>'; }).join('');
+  function wkRinci(o) {   // satu baris per aktivitas, terlama di atas
+    var L = Object.keys(WK_NAMA).filter(function (k) { return o[k] > 0; }).sort(function (a, b) { return o[b] - o[a]; });
+    return L.map(function (k) { return '<div class="wkt-a"><span>' + WK_NAMA[k] + '</span><i><u style="width:' + Math.max(2, Math.round(o[k] / o[L[0]] * 100)) + '%"></u></i><b>' + wkLama(o[k]) + '</b></div>'; }).join('');
   }
+  function wkBuka(cls, kiri, kanan, isi) { return '<details class="' + cls + '"><summary>' + kiri + '<b class="wkt-t">' + kanan + '</b><span class="wkt-c" aria-hidden="true">›</span></summary><div class="wkt-i">' + isi + '</div></details>'; }
   function renderRekapWaktu() {
     var R = rkMulai('waktu'), p = R.p, f = rkF('waktu'); f.rentang = f.rentang || '7'; f.urut = f.urut || 'banyak';
     call('getRekapWaktu', state.token).then(function (d) {
@@ -7306,19 +7313,22 @@ function deckReopen(m) {
       function draw() {
         var n = Number(f.rentang), t = new Date(d.hari + 'T12:00:00'); t.setDate(t.getDate() - n + 1);
         var dari = n ? wkHari(t) : '', per = {};
-        d.murid.forEach(function (m) { per[m.username.toLowerCase()] = { username: m.username, nama: m.nama, kelas: m.kelas, total: 0, a: {}, hari: [], akhir: '' }; });
+        d.murid.forEach(function (m) { per[m.username.toLowerCase()] = { username: m.username, nama: m.nama, kelas: m.kelas, total: 0, a: {}, hari: [] }; });
         d.baris.forEach(function (b) {
           var o = per[b.username.toLowerCase()]; if (!o || b.tanggal < dari) return;
           var tot = 0; Object.keys(WK_NAMA).forEach(function (k) { var v = b.a[k] || 0; tot += v; o.a[k] = (o.a[k] || 0) + v; });
-          o.total += tot; o.hari.push({ tanggal: b.tanggal, a: b.a, total: tot }); if (b.terakhir > o.akhir) o.akhir = b.terakhir;
+          o.total += tot; o.hari.push({ tanggal: b.tanggal, a: b.a, total: tot });
         });
         var L = rkSaring(Object.keys(per).map(function (k) { return per[k]; }), f).sort(function (a, b) {
           return (f.urut === 'banyak' ? b.total - a.total : f.urut === 'sedikit' ? a.total - b.total : 0) || rkSort(a.nama, b.nama);
         });
         rkDaftar(document.getElementById('wtbl'), L, function (o) {
-          var isi = !o.total ? '<span class="muted">Belum ada</span>' : '<details class="wkt-d"><summary>' + wkRinci(o.a) + '</summary>' +
-            o.hari.sort(function (a, b) { return a.tanggal < b.tanggal ? 1 : -1; }).map(function (h) { return '<div class="wkt-h"><span>' + esc(rkWaktu(h.tanggal)) + '</span><b>' + wkLama(h.total) + '</b><div>' + wkRinci(h.a) + '</div></div>'; }).join('') + '</details>';
-          return rkBaris({ nama: o.nama, kelas: o.kelas, isi: isi, meta: [o.akhir ? 'terakhir ' + esc(rkWaktu(o.akhir)) : ''], angka: o.total ? wkLama(o.total) : '0', sub: o.hari.length ? o.hari.length + ' hari' : '' });
+          var nm = '<span class="wkt-n"><b>' + esc(o.nama) + '</b><small>' + esc(o.kelas) + '</small></span>';
+          if (!o.total) return '<li class="wkt-0"><div class="wkt-k">' + nm + '<b class="wkt-t">0</b></div></li>';
+          return '<li class="wkt-0">' + wkBuka('wkt-m', nm, wkLama(o.total), wkRinci(o.a) +
+            '<h4>Per hari</h4>' + o.hari.sort(function (a, b) { return a.tanggal < b.tanggal ? 1 : -1; }).map(function (h) {
+              return wkBuka('wkt-h', '<span class="wkt-n">' + esc(rkWaktu(h.tanggal)) + '</span>', wkLama(h.total), wkRinci(h.a));
+            }).join('')) + '</li>';
         }, 'Tidak ada murid.');
       }
       rkIsiFilter(f, { cari: 'wCari', kelas: 'wKelas', rentang: 'wRentang', urut: 'wUrut' }, draw);
