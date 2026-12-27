@@ -8240,7 +8240,13 @@ function arLoop(t) {
 }
 function arStartLoop() { if (!AR.raf) AR.raf = requestAnimationFrame(arLoop); }
 function arT(fn, ms) { var id = setTimeout(fn, ms); AR.timers.push(id); return id; }
+// jalankan fn hanya kalau Sensei/murid masih di halaman yang sama dengan saat arUlang dipanggil
+var AR_BATAL = { batal: 1 };
+function arUlang(fn) { var n = AR.nav; return function (x) { return n === AR.nav ? fn(x) : undefined; }; }
+function arTokoSegar() { if (document.getElementById('arKU')) arToko(); }
+function arMasih(n) { if (n !== AR.nav) throw AR_BATAL; }
 function arenaStop() {
+  AR.nav = (AR.nav || 0) + 1;
   if (typeof arHjTutup === 'function') arHjTutup();
   AR.refs.forEach(function (f) { try { f(); } catch (e) {} }); AR.refs = [];
   AR.timers.forEach(clearTimeout); AR.timers = [];
@@ -8320,7 +8326,7 @@ function arsHadiah() { var n = 0; [1, 2, 3].forEach(function (i) { var a = docum
 function arsAngka(id, awal) { var e = document.getElementById(id), v = e.value === '' || isNaN(+e.value) ? awal : Math.max(+e.min, Math.min(+e.max, Math.round(+e.value))); if (String(v) !== e.value) e.value = v; return v; }
 function arsKurang(sel, err, teks) { var d = document.querySelector(sel); if (d && (d = d.closest('details'))) d.open = true; err.textContent = teks; if (d) d.scrollIntoView({ block: 'nearest' }); }
 function arHome() {
-  arenaStop();
+  arenaStop(); AR.botEdit = null; AR.upSisa = null;
   arPanel().onclick = null;
   var guru = arGuru(), last = load('ar_last') || '';
   var h = '<div class="ar-wrap">', saya = '<div class="ar-card' + (guru ? ' ars-me' : '') + '"><div class="ar-me"><svg viewBox="0 0 200 250" data-arpv="me"></svg><div>' +
@@ -8429,9 +8435,9 @@ function arKostumRender() {
   document.getElementById('arBack').onclick = function (e) { e.stopPropagation(); arPanel().onclick = null; if (AR.botEdit) { AR.botEdit = null; arBotPage(); } else arHome(); };
   document.getElementById('arSave').onclick = function (e) {
     e.stopPropagation(); var btn = this; btn.disabled = true; document.getElementById('arMsg').textContent = 'Menyimpan…';
-    var nv = arNorm(AR.draft);
-    if (AR.botEdit) { var be = AR.botEdit; call('botSimpan', state.token, { id: be.id, nama: be.nama, lv: be.lv, av: nv }).then(function () { AR.botEdit = null; arPanel().onclick = null; arBotPage(); }).catch(function (e2) { btn.disabled = false; document.getElementById('arMsg').textContent = e2.message; }); return; }
-    call('simpanAvatar', state.token, nv).then(function () { AR.av = nv; arPanel().onclick = null; arHome(); })
+    var nv = arNorm(AR.draft), ke = arUlang(function (fn) { arPanel().onclick = null; fn(); });
+    if (AR.botEdit) { var be = AR.botEdit; call('botSimpan', state.token, { id: be.id, nama: be.nama, lv: be.lv, av: nv }).then(function () { ke(arBotPage); }).catch(function (e2) { btn.disabled = false; document.getElementById('arMsg').textContent = e2.message; }); return; }
+    call('simpanAvatar', state.token, nv).then(function () { AR.av = nv; ke(arHome); })
       .catch(function (e2) { btn.disabled = false; document.getElementById('arMsg').textContent = e2.message; });
   };
 }
@@ -8543,7 +8549,7 @@ function arParseQuizizz(wb) {
 function arUploadBox(el, onDone) {
   el.innerHTML = '<div class="ar-ex ar-drop" id="arDrop"><b>⬆ Upload Excel Quizizz</b><div class="ar-muted" style="margin-top:4px">Bisa beberapa file sekaligus: <b>seret &amp; lepas</b> file Excel dari komputer ke kotak ini, atau pilih file. Tiap file jadi 1 paket.</div>' +
     '<div class="ar-row" style="margin-top:8px"><label class="btn alt" style="cursor:pointer">📁 Pilih file<input type="file" id="arFile" accept=".xlsx,.xls" multiple style="display:none"></label></div><div id="arUpInfo" class="ar-muted" style="margin-top:8px"></div></div>';
-  var box = document.getElementById('arDrop'), info = document.getElementById('arUpInfo'), L = [], sibuk = false;
+  var box = document.getElementById('arDrop'), info = document.getElementById('arUpInfo'), L = AR.upSisa || [], sibuk = false; AR.upSisa = null;
   var render = function () {
     if (!L.length) { info.innerHTML = ''; return; }
     var siap = L.filter(function (x) { return x.res && !x.ok; }).length;
@@ -8552,7 +8558,7 @@ function arUploadBox(el, onDone) {
       var pg = x.res.soal.filter(function (q) { return q.t === 'pg'; }).length, isi = x.res.soal.length - pg;
       return '<tr><td>' + esc(x.f) + '</td><td><input class="ar-in" data-upj="' + i + '" style="width:100%;min-width:160px" value="' + esc(x.jd) + '"' + (x.ok || sibuk ? ' disabled' : '') + '></td>' +
         '<td><b>' + x.res.soal.length + '</b> <span class="ar-tag">PG ' + pg + '</span><span class="ar-tag">isian ' + isi + '</span>' + (x.res.skip ? ' <small>' + x.res.skip + ' dilewati</small>' : '') + '</td>' +
-        '<td>' + (x.ok ? '✅' : x.gagal ? '<span class="error" title="' + esc(x.gagal) + '">⚠️ gagal</span>' : x.jalan ? '⏳' : '<button class="btn alt" type="button" data-upx="' + i + '" title="Buang dari daftar"' + (sibuk ? ' disabled' : '') + '>✕</button>') + '</td></tr>';
+        '<td>' + (x.ok ? '✅' : x.gagal ? '<span class="error">' + esc(x.gagal) + '</span> <button class="btn alt" type="button" data-upx="' + i + '" title="Buang dari daftar"' + (sibuk ? ' disabled' : '') + '>✕</button>' : x.jalan ? '⏳' : '<button class="btn alt" type="button" data-upx="' + i + '" title="Buang dari daftar"' + (sibuk ? ' disabled' : '') + '>✕</button>') + '</td></tr>';
     }).join('') + '</table></div>' +
       (siap ? '<div class="ar-row" style="margin-top:8px"><button class="btn" type="button" id="arPsvAll"' + (sibuk ? ' disabled' : '') + '>' + (sibuk ? 'Menyimpan…' : '💾 Simpan ' + siap + ' paket') + '</button></div>' : '');
     Array.prototype.forEach.call(info.querySelectorAll('[data-upj]'), function (inp) { inp.oninput = function () { L[+inp.getAttribute('data-upj')].jd = inp.value; }; });
@@ -8565,13 +8571,13 @@ function arUploadBox(el, onDone) {
     var satu = function (i) {
       if (i >= antre.length) {
         sibuk = false; render();
-        if (hasil.length) onDone(hasil);
+        if (hasil.length) { var sisa = L.filter(function (x) { return !x.ok; }); AR.upSisa = sisa.length ? sisa : null; onDone(hasil); }
         return;
       }
       var x = antre[i]; x.jalan = true; x.gagal = ''; render();
       call('arenaPaketSimpan', state.token, String(x.jd || x.f).trim() || x.f, x.res.soal).then(function (r) { x.ok = true; x.jalan = false; hasil.push({ r: r, judul: String(x.jd || x.f).trim() || x.f }); })
         .catch(function (e) { x.jalan = false; x.gagal = e.message || String(e); })
-        .then(function () { satu(i + 1); });
+        .then(function () { if (i + 1 < antre.length) setTimeout(function () { satu(i + 1); }, 1100); else satu(i + 1); });
     };
     satu(0);
   };
@@ -8589,6 +8595,7 @@ function arUploadBox(el, onDone) {
       }));
     }).then(function (R) { L = L.concat(R); render(); }).catch(function (e) { info.innerHTML = '<span class="error">' + esc(e.message) + '</span>'; });
   };
+  if (L.length) render();
   document.getElementById('arFile').onchange = function () { baca(this.files); this.value = ''; };
   ['dragenter', 'dragover'].forEach(function (ev) { box.addEventListener(ev, function (e) { e.preventDefault(); e.stopPropagation(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; box.classList.add('on'); }); });
   box.addEventListener('dragleave', function (e) { if (!box.contains(e.relatedTarget)) box.classList.remove('on'); });
@@ -8597,7 +8604,7 @@ function arUploadBox(el, onDone) {
 // jumlah murid berbeda + berapa kali (kuis arena) paket ini dipakai (dihitung mulai 8 Des 2026; 'kali' butuh Code.gs 10 Des)
 function arPakaiTxt(k) { return k.murid ? '👥 ' + k.murid + ' murid' + (k.kali ? ' · ' + k.kali + '× kuis' : '') + (k.terakhir ? ' · terakhir ' + esc(k.terakhir) : '') : 'belum dipakai'; }
 function arPaketPage() {
-  arenaStop();
+  arenaStop(); var ulang = arUlang(arPaketPage);
   var p = arPanel(); p.innerHTML = '<div class="loading">Memuat paket soal…</div>';
   call('arenaPaketList', state.token).then(function (list) {
     p.innerHTML = '<div class="ar-wrap"><div class="ar-card"><div class="ar-row" style="justify-content:space-between"><h3 style="margin:0">📦 Paket soal arena</h3>' +
@@ -8608,9 +8615,9 @@ function arPaketPage() {
           '<td><button class="btn alt" type="button" data-lht="' + esc(k.id) + '">Lihat</button> <button class="btn alt" type="button" data-hps="' + esc(k.id) + '">Hapus</button></td></tr>';
       }).join('') : '<tr><td colspan="5" class="ar-muted">Belum ada paket.</td></tr>') + '</table></div><div id="arLht"></div></div></div>';
     document.getElementById('arBack').onclick = arHome;
-    arUploadBox(document.getElementById('arUp'), function () { arPaketPage(); });
+    arUploadBox(document.getElementById('arUp'), ulang);
     Array.prototype.forEach.call(p.querySelectorAll('[data-hps]'), function (b) {
-      b.onclick = function () { if (!confirm('Hapus paket ini?')) return; b.disabled = true; call('arenaPaketHapus', state.token, b.getAttribute('data-hps')).then(arPaketPage); };
+      b.onclick = function () { if (!confirm('Hapus paket ini?')) return; b.disabled = true; call('arenaPaketHapus', state.token, b.getAttribute('data-hps')).then(ulang).catch(function (e) { b.disabled = false; alert(e.message); }); };
     });
     Array.prototype.forEach.call(p.querySelectorAll('[data-lht]'), function (b) {
       b.onclick = function () {
@@ -8620,7 +8627,7 @@ function arPaketPage() {
             var ans = q.t === 'isian' ? q.o.join(' / ') : q.o.map(function (o, i) { return (q.k.indexOf(i) >= 0 ? '✅ ' : '') + o; }).join('<br>');
             return '<tr><td>' + q.no + '</td><td>' + esc(q.p) + (q.t === 'isian' ? ' <span class="ar-tag">isian</span>' : '') + '</td><td>' + (q.t === 'isian' ? esc(ans) : ans.split('<br>').map(esc).join('<br>')) + '</td><td style="white-space:pre-wrap">' + esc(q.ex) + '</td></tr>';
           }).join('') + '</table></div>';
-        });
+        }).catch(function (e) { box.innerHTML = '<p class="error">' + esc(e.message) + '</p>'; });
       };
     });
   }).catch(function (e) { p.innerHTML = '<p class="error">' + esc(e.message) + '</p>'; });
@@ -8749,9 +8756,10 @@ function arCreateForm() {
     form.addEventListener('input', ringkas); form.addEventListener('click', function () { setTimeout(ringkas, 0); });
     arLmFormBind();
     document.getElementById('arUpBtn').onclick = function () {
-      arUploadBox(document.getElementById('arUp'), function (list) {
+      arUploadBox(document.getElementById('arUp'), function selesai(list) {
+        if (!form.isConnected) return;
         var tot = 0; list.forEach(function (x) { tot += +x.r.jumlah || 0; });
-        document.getElementById('arUp').innerHTML = '<p class="ar-muted">✅ ' + list.length + ' paket tersimpan (' + tot + ' soal) dan sudah dicentang.</p>';
+        document.getElementById('arUp').innerHTML = '<p class="ar-muted">✅ ' + list.length + ' paket tersimpan (' + tot + ' soal) dan sudah dicentang.</p><div id="arUpL"></div>'; if (AR.upSisa) arUploadBox(document.getElementById('arUpL'), selesai);
         var box = document.getElementById('arPaket'); if (/Belum ada/.test(box.textContent)) box.innerHTML = '';
         list.forEach(function (x) { box.insertAdjacentHTML('afterbegin', '<label><input type="checkbox" value="' + esc(x.r.id) + '" checked> ' + esc(x.judul || x.r.id) + ' <small>' + x.r.jumlah + ' soal</small></label>'); }); ringkas();
       });
@@ -8860,7 +8868,7 @@ function arKuSlotSel(cls, idx, val) {
 }
 function arKU() {
   var el = document.getElementById('arKU'); if (!el) return;
-  el.innerHTML = '<h3>👕 Upload kostum</h3><p class="ar-muted">Memuat…</p>';
+  if (AR.kuList) arKURender(); else el.innerHTML = '<h3>👕 Upload kostum</h3><p class="ar-muted">Memuat…</p>';
   call('kostumDaftarGuru', state.token).then(function (list) { AR.kuList = list || []; AR.kuNew = AR.kuNew || []; arKURender(); })
     .catch(function (e) { el.innerHTML = '<h3>👕 Upload kostum</h3><p class="error">' + esc(arErr(e)) + '</p>'; });
 }
@@ -8872,7 +8880,7 @@ function arKURender(pesan) {
     '<div class="ar-row"><label class="btn" style="cursor:pointer">📁 Pilih file<input type="file" id="arKuF" multiple accept=".svg,.png,.jpg,.jpeg,.webp,.tsv,.txt,image/*" style="display:none"></label>' +
     '<button class="btn alt" type="button" id="arKuOpsi" title="Membuat baris di sheet Item untuk semua pilihan wajah baru, supaya bisa dijual / dijadikan hadiah / disembunyikan">✨ Siapkan opsi wajah baru</button>' +
     (nw.length ? '<button class="btn" type="button" id="arKuSv">💾 Simpan ' + nw.length + ' kostum</button><button class="btn alt" type="button" id="arKuX">Batal</button>' : '') + '</div>' +
-    '<div class="error" id="arKuMsg">' + (pesan || '') + '</div>';
+    '<div class="error" id="arKuMsg">' + esc(pesan || '') + '</div>';
   if (nw.length) {
     h += '<div class="ar-kul">' + nw.map(function (d, i) {
       return '<div class="ar-kur"><div class="ar-kupv">' + ['', 'win', 'lose', 'ko'].map(function (p) { return arKuAvatar(d.slot, d.gambar, p, 78); }).join('') + '</div>' +
@@ -8981,7 +8989,7 @@ function arKUBind(el) {
       var x = AR.kuList[+b.getAttribute('data-kuhps')];
       if (!confirm('Hapus kostum "' + x.nama + '"? Murid yang sudah memakainya akan kembali ke tampilan bawaan. Kalau ragu, pilih Sembunyikan saja.')) return;
       b.disabled = true; msg('Menghapus…');
-      call('kostumHapus', state.token, x.id).then(function (r) { AR.kuList = r || []; arKURender('🗑 "' + x.nama + '" dihapus.'); }).catch(function (e) { msg(arErr(e)); });
+      call('kostumHapus', state.token, x.id).then(function (r) { AR.kuList = r || []; AR.kuAtur = null; arKURender('🗑 "' + x.nama + '" dihapus.'); }).catch(function (e) { msg(arErr(e)); });
     };
   });
 }
@@ -9075,16 +9083,27 @@ function arHargaHTML(hg) {
 function arHargaBind() {
   var b = document.getElementById('arHgS'); if (!b) return;
   b.onclick = function () {
-    var d = { senjata: {}, kostum: {}, offline: {}, kuisef: {} }, m = document.getElementById('arHgM');
+    var d = { senjata: {}, kostum: {}, offline: {}, kuisef: {} }, m = document.getElementById('arHgM'), n = 0;
     Array.prototype.forEach.call(document.querySelectorAll('[data-hg]'), function (i) {
       var g = i.getAttribute('data-hg'), id = i.getAttribute('data-id'), k = i.getAttribute('data-k');
+      if (i.type !== 'checkbox' && i.value === '' && k !== 'stok' && g !== 'kuisef') i.value = i.defaultValue;
+      if (i.type === 'checkbox' ? i.checked === i.defaultChecked : i.value === i.defaultValue) return;
+      n++;
       d[g][id] = d[g][id] || { id: id };
       d[g][id][k] = i.type === 'checkbox' ? i.checked : i.value;
     });
     var arr = function (o) { return Object.keys(o).map(function (k) { return o[k]; }); };
+    if (!n) { m.textContent = 'Tidak ada perubahan'; return; }
     b.disabled = true; m.textContent = 'Menyimpan…';
     call('hargaSimpan', state.token, { senjata: arr(d.senjata), kostum: arr(d.kostum), offline: arr(d.offline), kuisEf: arr(d.kuisef) })
-      .then(function () { b.disabled = false; m.textContent = '✔ Tersimpan'; })
+      .then(function (r) {
+        b.disabled = false; m.textContent = '✔ Tersimpan';
+        Array.prototype.forEach.call(document.querySelectorAll('[data-hg]'), function (i) {
+          var g = i.getAttribute('data-hg'), id = i.getAttribute('data-id'), k = i.getAttribute('data-k'); if (!d[g][id] || d[g][id][k] === undefined) return;
+          if (g === 'kuisef' && i.value === '' && r && r.kuisEf && r.kuisEf[id] !== undefined) i.value = r.kuisEf[id];
+          i.defaultValue = i.value; i.defaultChecked = i.checked;
+        });
+      })
       .catch(function (e) { b.disabled = false; m.textContent = e.message; });
   };
 }
@@ -9121,7 +9140,7 @@ function arAturPoinBind() {
     b.disabled = true; m.textContent = 'Menyimpan…';
     call('poinAturSimpan', state.token, d).then(function (nv) {
       b.disabled = false; m.textContent = '✔ Tersimpan';
-      Array.prototype.forEach.call(document.querySelectorAll('[data-ap]'), function (i) { var k = i.getAttribute('data-ap'); if (nv[k] != null) i.value = nv[k]; });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-ap]'), function (i) { var k = i.getAttribute('data-ap'); if (nv[k] != null) i.defaultValue = i.value = nv[k]; });
     }).catch(function (e) { b.disabled = false; m.textContent = e.message; });
   };
 }
@@ -9172,8 +9191,9 @@ function arCreate() {
   arBotCfg(cfg);
   var nama = document.getElementById('arNm').value || 'Turnamen';
   btn.disabled = true; err.textContent = 'Menyiapkan soal…';
-  var code;
+  var code, nav = AR.nav;
   call('arenaSoal', state.token, ks, 600, pk).then(function (pool) {
+    arMasih(nav);
     if (pool.length < 3) throw new Error('Soal yang bisa dipakai hanya ' + pool.length + '. Tambah paket/kuis lain.');
     AR.pool = pool; AR.pi = 0;
     err.textContent = 'Menghubungkan ke arena…';
@@ -9185,7 +9205,7 @@ function arCreate() {
     };
     return tryCode(0);
   }).then(function () {
-    var peserta = {}; ps.forEach(function (p) { var o = { u: p.u, nama: p.nama }; if (p.av) o.av = p.av; if (p.lv) o.lv = p.lv; peserta[arKey(p.u)] = o; });
+    arMasih(nav); var peserta = {}; ps.forEach(function (p) { var o = { u: p.u, nama: p.nama }; if (p.av) o.av = p.av; if (p.lv) o.lv = p.lv; peserta[arKey(p.u)] = o; });
     var keys = Object.keys(peserta);
     AR.poolCode = code;
     var d = { host: AR.uid, nama: nama, cfg: cfg, peserta: peserta, dibuat: firebase.database.ServerValue.TIMESTAMP };
@@ -9193,9 +9213,9 @@ function arCreate() {
     if (mode === 'liga') d.jd = JSON.stringify(arMakeLiga(keys)); else if (mode === 'bebas') d.jd = '[]'; else if (mode === 'tim') d.tim = arTimAwal(keys); else if (mode === 'gugur') d.br = JSON.stringify(arMakeBr(keys));
     return AR.db.ref('arena/t/' + code).set(d);
   }).then(function () {
-    store('ar_last', code);
+    store('ar_last', code); arMasih(nav);
     arRoom(code, true);
-  }).catch(function (e) { btn.disabled = false; err.textContent = arErr(e); });
+  }).catch(function (e) { if (e === AR_BATAL) return; btn.disabled = false; err.textContent = arErr(e); });
 }
 function arOpenHost(code, err) {
   if (!/^\d{4}$/.test(code)) { err.textContent = 'Kode harus 4 angka.'; return; }
@@ -10696,7 +10716,7 @@ function arPopAvatar(av, nama, extra, onK) {
 }
 function arToko() {
   arenaStop();
-  var p = arPanel(); p.innerHTML = '<div class="loading">Memuat poin & hadiah…</div>';
+  var p = arPanel(); if (!(arGuru() && document.getElementById('arKU'))) p.innerHTML = '<div class="loading">Memuat poin & hadiah…</div>';
   if (arGuru()) { arTokoGuru(); return; }
   call('getPoinSaya', state.token).then(function (r) {
     AR.saldo = r.saldo;
@@ -10731,7 +10751,7 @@ function arToko() {
       b.onclick = function () {
         var jenis = b.getAttribute('data-buy'), id = b.getAttribute('data-id');
         if (!confirm('Tukar ' + b.getAttribute('data-h') + ' poin?')) return;
-        b.disabled = true; b.textContent = '…';
+        var ulang = arUlang(arToko); b.disabled = true; b.textContent = '…';
         call('beliHadiah', state.token, jenis, id).then(function (res) {
           AR.saldo = res.saldo;
           if (jenis === 'item') return call('getAvatar', state.token).then(function (a) {
@@ -10739,23 +10759,24 @@ function arToko() {
             alert('Item "' + res.nama + '" sudah jadi milikmu! Pakai lewat "Ganti kostum".');
           });
           alert('Berhasil! Kode kupon: ' + res.kode + '\nTunjukkan ke Sensei.');
-        }).then(arToko).catch(function (e) { alert(e.message); arToko(); });
+        }).then(ulang).catch(function (e) { alert(e.message); ulang(); });
       };
     });
     arInfoBind(p);
     Array.prototype.forEach.call(p.querySelectorAll('[data-sj]'), function (b) {
       b.onclick = function () {
         if (!confirm('Tukar ' + b.getAttribute('data-h') + ' poin?')) return;
-        b.disabled = true;
+        var ulang = arUlang(arToko); b.disabled = true;
         call('beliSenjata', state.token, b.getAttribute('data-sj')).then(function (res) { AR.saldo = res.saldo; alert('Berhasil! Sekarang kamu punya ' + res.punya + ' ' + res.nama + '. Pakai saat bertanding di Arena.'); })
-          .then(arToko).catch(function (e) { alert(e.message); arToko(); });
+          .then(ulang).catch(function (e) { alert(e.message); ulang(); });
       };
     });
   }).catch(function (e) { p.innerHTML = '<p class="error">' + esc(e.message) + '</p>'; });
 }
 function arTokoGuru() {
-  var p = arPanel();
+  var p = arPanel(), nav = AR.nav;
   Promise.all([call('getPoinGuru', state.token), arGrupLoad()]).then(function (rr) {
+    if (nav !== AR.nav) return;
     var r = rr[0], kelas = []; r.murid.forEach(function (m) { if (m.kelas && kelas.indexOf(m.kelas) < 0) kelas.push(m.kelas); });
     var nv = r.nilai || {};
     var h = '<div class="ar-wrap"><div class="ar-card"><div class="ar-row" style="justify-content:space-between"><h3 style="margin:0">🪙 Poin & hadiah murid</h3>' +
@@ -10784,7 +10805,13 @@ function arTokoGuru() {
       '<input class="ar-in" id="arHh" type="number" placeholder="Harga" style="width:90px"><input class="ar-in" id="arHs" type="number" placeholder="Stok (kosong = ∞)" style="width:150px"></div>' +
       '<div class="ar-row" style="margin-top:8px"><input class="ar-in" id="arHd" placeholder="Keterangan (opsional)" style="flex:1;min-width:200px"><button class="btn" type="button" id="arHadd">+ Tambah hadiah</button></div>' +
       '<div class="error" id="arHmsg"></div><p class="ar-muted">Item kostum (topi, kacamata, dll.): tambahkan di sheet <b>Item</b> dan isi kolom <b>harga</b> supaya muncul di toko murid. Harga semua barang bisa diubah di bagian <b>🏷️ Harga barang & item</b> di atas; keterangan item game ada di sheet <b>Senjata</b>.</p></div></div>';
+    // muat ulang sesudah aksi: bagian yang terbuka & angka yang belum disimpan tetap
+    var buka = [], isi = {}, kunciI = function (i) { return i.getAttribute('data-ap') || i.getAttribute('data-hg') + '|' + i.getAttribute('data-id') + '|' + i.getAttribute('data-k'); };
+    Array.prototype.forEach.call(p.querySelectorAll('details.ar-hgd'), function (d) { buka.push(d.open); });
+    Array.prototype.forEach.call(p.querySelectorAll('[data-hg],[data-ap]'), function (i) { if (i.type === 'checkbox' ? i.checked !== i.defaultChecked : i.value !== i.defaultValue) isi[kunciI(i)] = i.type === 'checkbox' ? i.checked : i.value; });
     p.innerHTML = h;
+    Array.prototype.forEach.call(p.querySelectorAll('details.ar-hgd'), function (d, i) { if (buka[i]) d.open = true; });
+    Array.prototype.forEach.call(p.querySelectorAll('[data-hg],[data-ap]'), function (i) { var v = isi[kunciI(i)]; if (v !== undefined) { if (i.type === 'checkbox') i.checked = v; else i.value = v; } });
     document.getElementById('arBack').onclick = arHome;
     arAturPoinBind(); arHargaBind(); arKU();
     (r.items || []).forEach(function (it) { AR.itemMap[it.id] = AR.itemMap[it.id] || it; });
@@ -10796,13 +10823,13 @@ function arTokoGuru() {
       if (!us.length) { msg.textContent = 'Pilih murid dulu.'; return; }
       if (!j) { msg.textContent = 'Isi jumlah poin (boleh minus).'; return; }
       btn.disabled = true;
-      call('poinBeri', state.token, us, j, document.getElementById('arPr').value).then(arToko).catch(function (e) { btn.disabled = false; msg.textContent = e.message; });
+      call('poinBeri', state.token, us, j, document.getElementById('arPr').value).then(arTokoSegar).catch(function (e) { btn.disabled = false; msg.textContent = e.message; });
     };
     Array.prototype.forEach.call(p.querySelectorAll('[data-st]'), function (b) {
-      b.onclick = function () { b.disabled = true; call('tukarStatus', state.token, +b.getAttribute('data-row'), b.getAttribute('data-st')).then(arToko).catch(function (e) { alert(e.message); }); };
+      b.onclick = function () { b.disabled = true; call('tukarStatus', state.token, +b.getAttribute('data-row'), b.getAttribute('data-st')).then(arTokoSegar).catch(function (e) { b.disabled = false; alert(e.message); }); };
     });
     Array.prototype.forEach.call(p.querySelectorAll('[data-ak]'), function (b) {
-      b.onclick = function () { b.disabled = true; call('hadiahAktif', state.token, b.getAttribute('data-ak'), b.getAttribute('data-on') === '1').then(arToko).catch(function (e) { alert(e.message); }); };
+      b.onclick = function () { b.disabled = true; call('hadiahAktif', state.token, b.getAttribute('data-ak'), b.getAttribute('data-on') === '1').then(arTokoSegar).catch(function (e) { b.disabled = false; alert(e.message); }); };
     });
     // 🗑 Hapus hadiah di kelas (15 Des 2026): permanen, pakai konfirmasi
     Array.prototype.forEach.call(p.querySelectorAll('[data-hx]'), function (b) {
@@ -10810,7 +10837,7 @@ function arTokoGuru() {
         var x = (r.offline || []).filter(function (o) { return o.id === b.getAttribute('data-hx'); })[0]; if (!x) return;
         if (!confirm('Hapus hadiah "' + x.nama + '" secara permanen?\nTidak bisa dibatalkan. Kupon yang sudah ditukar murid tetap tercatat.\n\n(Kalau cuma mau menghilangkan sementara, pakai Sembunyikan.)')) return;
         b.disabled = true; b.textContent = 'Menghapus…';
-        call('hadiahHapus', state.token, x.id).then(arToko).catch(function (e) { b.disabled = false; b.textContent = '🗑 Hapus'; alert(e.message); });
+        call('hadiahHapus', state.token, x.id).then(arTokoSegar).catch(function (e) { b.disabled = false; b.textContent = '🗑 Hapus'; alert(e.message); });
       };
     });
     // ✏️ Edit hadiah di kelas (15 Des 2026): form isian nama/harga/stok/keterangan muncul di bawah tabel (selebar kartu)
@@ -10835,14 +10862,14 @@ function arTokoGuru() {
         box.querySelector('[data-hs]').onclick = function () {
           var sb = this, msg = box.querySelector('[data-hm]'); sb.disabled = true; msg.textContent = 'Menyimpan…';
           call('hadiahUbah', state.token, { id: x.id, nama: f('nama'), harga: f('harga'), stok: f('stok'), deskripsi: f('deskripsi') })
-            .then(arToko).catch(function (e) { sb.disabled = false; msg.textContent = e.message; });
+            .then(arTokoSegar).catch(function (e) { sb.disabled = false; msg.textContent = e.message; });
         };
       };
     });
     document.getElementById('arHadd').onclick = function () {
       var btn = this, msg = document.getElementById('arHmsg'); btn.disabled = true;
       call('hadiahSimpan', state.token, { nama: document.getElementById('arHn').value, harga: document.getElementById('arHh').value, stok: document.getElementById('arHs').value, deskripsi: document.getElementById('arHd').value })
-        .then(arToko).catch(function (e) { btn.disabled = false; msg.textContent = e.message; });
+        .then(arTokoSegar).catch(function (e) { btn.disabled = false; msg.textContent = e.message; });
     };
   }).catch(function (e) { p.innerHTML = '<p class="error">' + esc(e.message) + '</p>'; });
 }
@@ -10873,8 +10900,8 @@ function arLihatMurid(u) {
     if (gb) gb.onclick = function (e) {
       e.stopPropagation(); var n = +o.querySelector('#arGn').value, msg = o.querySelector('#arGmsg');
       if (!n) { msg.textContent = 'Isi jumlahnya (boleh minus).'; return; }
-      gb.disabled = true;
-      call('tasBeri', state.token, u, o.querySelector('#arGsj').value, n).then(function (x) { o.remove(); AR.popMk = null; alert(r.nama + ' sekarang punya ' + x.punya + ' ' + x.nama + '.'); arToko(); })
+      gb.disabled = true; var ulang = arTokoSegar;
+      call('tasBeri', state.token, u, o.querySelector('#arGsj').value, n).then(function (x) { o.remove(); AR.popMk = null; alert(r.nama + ' sekarang punya ' + x.punya + ' ' + x.nama + '.'); ulang(); })
         .catch(function (x) { gb.disabled = false; msg.textContent = x.message; });
     };
   }).catch(function (e) { var d = o.querySelector('#arPdx'); if (d) d.innerHTML = '<p class="error">' + esc(e.message) + '</p>'; });
@@ -12041,8 +12068,9 @@ function kzBuat(mode) {
   if (!ks.length && !pk.length) { arsKurang('#kzKuis', err, 'Pilih minimal 1 paket atau kuis.'); return; }
   var cfg = kzBacaForm(mode), code, qs = [], ex = [];
   kzSimpanLalu(cfg);
-  btn.disabled = true; err.textContent = 'Menyiapkan soal…';
+  var nav = AR.nav; btn.disabled = true; err.textContent = 'Menyiapkan soal…';
   call('arenaSoal', state.token, ks, 600, pk, !cfg.acakSoal).then(function (pool) {
+    arMasih(nav);
     if (pool.length < 3) throw new Error('Soal yang bisa dipakai hanya ' + pool.length + '. Tambah paket/kuis lain.');
     pool.slice(0, cfg.n).forEach(function (s) {
       if (s.t === 'isian') qs.push({ t: 'isian', p: s.p, a: s.a });
@@ -12060,18 +12088,19 @@ function kzBuat(mode) {
     return tryCode(0);
   }).then(function () {
     // kunci jawaban disimpan di server; mode Test: kunci tidak dikirim ke murid
-    var kid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    arMasih(nav); var kid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     var kunci = qs.map(function (q) { return q.t === 'isian' ? { t: 'isian', a: q.a } : { t: 'pg', k: q.k }; });
     var qsKirim = cfg.mode === 'test' ? qs.map(function (q) { return q.t === 'isian' ? { t: 'isian', p: q.p } : { t: 'pg', p: q.p, o: q.o }; }) : qs;
     err.textContent = 'Menyimpan kunci jawaban…';
     return call('kuisArenaKunciSimpan', state.token, { id: kid, kode: code, judul: judul, mode: cfg.mode, kunci: kunci, paket: cfg.uji ? [] : pk }).then(function () {
+      arMasih(nav);
       return AR.db.ref('arena/t/' + code).set({ host: AR.uid, nama: judul, dibuat: firebase.database.ServerValue.TIMESTAMP,
         kz: { v: 1, id: kid, st: 'lobby', judul: judul, cfg: cfg, qs: qsKirim } });
     });
   }).then(function () { return kzBotTambah(code, cfg); }).then(function () {
     store('kz_last', code); store('kz_ex_' + code, JSON.stringify(ex));
-    arPanel().onclick = null; kzHost(code);
-  }).catch(function (e) { btn.disabled = false; err.textContent = arErr(e); });
+    arMasih(nav); arPanel().onclick = null; kzHost(code);
+  }).catch(function (e) { if (e === AR_BATAL) return; btn.disabled = false; err.textContent = arErr(e); });
 }
 function kzBukaHost(code, err) {
   if (!/^\d{4}$/.test(code)) { err.textContent = 'Kode harus 4 angka.'; return; }
@@ -14432,16 +14461,23 @@ function arBotPage() {
       }).join('') + '</div>' : '<p class="ar-muted">Belum ada bot. Buat di atas.</p>') + '</div></div>';
     p.innerHTML = h;
     var msg = function (t) { var m = document.getElementById('arBkMsg'); if (m) m.textContent = t; };
-    var simpan = function (d) { msg('Menyimpan…'); return call('botSimpan', state.token, d).then(arBotPage).catch(function (e) { msg(e.message); }); };
+    var kunci = function (ya) { Array.prototype.forEach.call(p.querySelectorAll('[data-bk]'), function (b) { b.disabled = ya; }); };
+    var nmB = function (i) { return p.querySelector('[data-bnm="' + i + '"]').value.trim() || L[i].nama; }, lvB = function (i) { return +p.querySelector('[data-blv="' + i + '"]').value; };
+    // nama & level bot lain yang belum disimpan tetap ada sesudah daftar dimuat ulang
+    var ingat = function (id) { AR.bkIsi = {}; L.forEach(function (b, i) { if (b.id !== id && (nmB(i) !== b.nama || lvB(i) !== b.lv)) AR.bkIsi[b.id] = [nmB(i), lvB(i)]; }); };
+    var kirim = function (fn, d, id) { ingat(id); kunci(true); msg('Menyimpan…'); return call(fn, state.token, d).then(arUlang(arBotPage)).catch(function (e) { kunci(false); msg(e.message); }); };
+    var simpan = function (d) { return kirim('botSimpan', d, d.id); };
+    var ik = AR.bkIsi || {}; AR.bkIsi = null;
+    L.forEach(function (b, i) { var x = ik[b.id]; if (x) { p.querySelector('[data-bnm="' + i + '"]').value = x[0]; p.querySelector('[data-blv="' + i + '"]').value = x[1]; } });
     document.getElementById('arBack').onclick = function () { p.onclick = null; arHome(); };
     p.onclick = function (ev) {
       var t = ev.target.closest('[data-bk]'); if (!t) return;
       var k = t.getAttribute('data-bk'), i = +t.getAttribute('data-i'), b = L[i];
       if (k === 'add') { var nm = document.getElementById('arBkNm').value.trim(); if (!nm) { msg('Isi nama bot dulu.'); return; } simpan({ nama: nm, lv: +document.getElementById('arBkLv').value, av: arNorm(arRand()) }); }
-      else if (k === 'kos') { AR.botEdit = { id: b.id, nama: (p.querySelector('[data-bnm="' + i + '"]').value.trim() || b.nama), lv: +p.querySelector('[data-blv="' + i + '"]').value, av: b.av }; p.onclick = null; arKostum(); }
-      else if (k === 'rnd') simpan({ id: b.id, nama: b.nama, lv: b.lv, av: arNorm(arRand()) });
-      else if (k === 'sv') simpan({ id: b.id, nama: p.querySelector('[data-bnm="' + i + '"]').value.trim() || b.nama, lv: +p.querySelector('[data-blv="' + i + '"]').value });
-      else if (k === 'del') { if (confirm('Hapus bot ' + b.nama + '?')) call('botHapus', state.token, b.id).then(arBotPage).catch(function (e) { msg(e.message); }); }
+      else if (k === 'kos') { ingat(b.id); AR.botEdit = { id: b.id, nama: nmB(i), lv: lvB(i), av: b.av }; p.onclick = null; arKostum(); }
+      else if (k === 'rnd') simpan({ id: b.id, nama: nmB(i), lv: lvB(i), av: arNorm(arRand()) });
+      else if (k === 'sv') simpan({ id: b.id, nama: nmB(i), lv: lvB(i) });
+      else if (k === 'del') { if (confirm('Hapus bot ' + b.nama + '?')) kirim('botHapus', b.id, b.id); }
     };
   }).catch(function (e) { p.innerHTML = '<p class="error">' + esc(e.message) + '</p>'; });
 }
