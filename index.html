@@ -15066,6 +15066,7 @@ function paKonjug(kata, baca, j) {
      ['Sambung', 'な (+ kata benda)', 'な', '+ な'], ['Sambung', 'で', 'で', '+ で'], ['Sambung', 'に (+ kata kerja)', 'に', '+ に'], ['Syarat', 'なら', 'なら', '+ なら'], ['Syarat', 'だったら', 'だったら', '+ だったら'],
      ['Lanjutan', 'そう (kelihatannya)', 'そう', '+ そう']].forEach(function (x) { add(x[0], x[1], K(x[2]), x[3]); });
   }
+  if (j === 'adj-na' && /同じ$/.test(kata)) out = out.filter(function (f) { return !/^そう/.test(f.n); }).map(function (f) { return /^な /.test(f.n) ? { g: f.g, n: '(+ kata benda)', k: kata, h: baca, r: 'khusus: tanpa な' } : f; });
   return out;
 }
 
@@ -15161,6 +15162,13 @@ function paMundur(teks) {
 /* ---------- kamus ---------- */
 // kata yang tidak ada di kamus: [tulisan, bacaan, jenis, arti]
 var PA_TAMBAH = [
+  ['好く', 'すく', 'v5k', 'menyukai'],
+  ['ねえ', 'ねえ', 'int', 'hei / ya, kan'],
+  ['今月末', 'こんげつまつ', 'n', 'akhir bulan ini'],
+  ['来月末', 'らいげつまつ', 'n', 'akhir bulan depan'],
+  ['先月末', 'せんげつまつ', 'n', 'akhir bulan lalu'],
+  ['来年度', 'らいねんど', 'n', 'tahun ajaran / anggaran depan'],
+  ['今年度', 'こんねんど', 'n', 'tahun ajaran / anggaran ini'],
   ['後ほど', 'のちほど', 'adv', 'nanti (sopan)'],
   ['のちほど', 'のちほど', 'adv', 'nanti (sopan)'],
   ['引っかける', 'ひっかける', 'v1', 'mengaitkan'],
@@ -15327,7 +15335,7 @@ function paBunyiAngka(t, q) {
 }
 
 /* ---------- angka + satuan: 十五分 じゅうごふん, 三百円, 3人 さんにん, 2026年 ---------- */
-var PA_SATUAN = { '泊': ['はく', 'malam (menginap)'], '時間半': ['じかんはん', 'jam setengah (lama)'], '時間': ['じかん', 'jam (lama)'], '時半': ['じはん', 'setengah lewat (jam)'], '時': ['じ', 'jam'], '分間': ['ふんかん', 'menit (lama)'], '分': ['ふん', 'menit'], '秒': ['びょう', 'detik'], '年生': ['ねんせい', 'kelas (tingkat)'], '年間': ['ねんかん', 'tahun (lama)'], '年': ['ねん', 'tahun'], 'か月': ['かげつ', 'bulan (lama)'], 'ヶ月': ['かげつ', 'bulan (lama)'], '月': ['がつ', 'bulan ke-'], '週間': ['しゅうかん', 'minggu (lama)'], '日間': ['', 'hari (lama)'], '日': ['', 'tanggal / hari'], '人': ['にん', 'orang'], '名': ['めい', 'orang'], '円': ['えん', 'yen'], '枚': ['まい', 'lembar'], '台': ['だい', 'unit'], '度': ['ど', 'derajat / kali'], '番目': ['ばんめ', 'urutan ke-'], '番': ['ばん', 'nomor'], '倍': ['ばい', 'kali lipat'], '本': ['ほん', 'batang'], '匹': ['ひき', 'ekor'], '杯': ['はい', 'gelas'], '回': ['かい', 'kali'], '個': ['こ', 'buah'], '階': ['かい', 'lantai'], '冊': ['さつ', 'buku (jumlah)'], '歳': ['さい', 'tahun (umur)'], '才': ['さい', 'tahun (umur)'], '課': ['か', 'pelajaran ke-'], '点': ['てん', 'poin'], '頁': ['ページ', 'halaman'], 'キロ': ['キロ', 'kilo'], 'メートル': ['メートル', 'meter'], 'ページ': ['ページ', 'halaman'], 'パーセント': ['パーセント', 'persen'] };
+var PA_SATUAN = { '行目': ['ぎょうめ', 'baris ke-'], '泊': ['はく', 'malam (menginap)'], '時間半': ['じかんはん', 'jam setengah (lama)'], '時間': ['じかん', 'jam (lama)'], '時半': ['じはん', 'setengah lewat (jam)'], '時': ['じ', 'jam'], '分間': ['ふんかん', 'menit (lama)'], '分': ['ふん', 'menit'], '秒': ['びょう', 'detik'], '年生': ['ねんせい', 'kelas (tingkat)'], '年間': ['ねんかん', 'tahun (lama)'], '年': ['ねん', 'tahun'], 'か月': ['かげつ', 'bulan (lama)'], 'ヶ月': ['かげつ', 'bulan (lama)'], '月': ['がつ', 'bulan ke-'], '週間': ['しゅうかん', 'minggu (lama)'], '日間': ['', 'hari (lama)'], '日': ['', 'tanggal / hari'], '人': ['にん', 'orang'], '名': ['めい', 'orang'], '円': ['えん', 'yen'], '枚': ['まい', 'lembar'], '台': ['だい', 'unit'], '度': ['ど', 'derajat / kali'], '番目': ['ばんめ', 'urutan ke-'], '番': ['ばん', 'nomor'], '倍': ['ばい', 'kali lipat'], '本': ['ほん', 'batang'], '匹': ['ひき', 'ekor'], '杯': ['はい', 'gelas'], '回': ['かい', 'kali'], '個': ['こ', 'buah'], '階': ['かい', 'lantai'], '冊': ['さつ', 'buku (jumlah)'], '歳': ['さい', 'tahun (umur)'], '才': ['さい', 'tahun (umur)'], '課': ['か', 'pelajaran ke-'], '点': ['てん', 'poin'], '頁': ['ページ', 'halaman'], 'キロ': ['キロ', 'kilo'], 'メートル': ['メートル', 'meter'], 'ページ': ['ページ', 'halaman'], 'パーセント': ['パーセント', 'persen'] };
 var PA_TGL = { 1: 'ついたち', 2: 'ふつか', 3: 'みっか', 4: 'よっか', 5: 'いつか', 6: 'むいか', 7: 'なのか', 8: 'ようか', 9: 'ここのか', 10: 'とおか', 14: 'じゅうよっか', 20: 'はつか', 24: 'にじゅうよっか' };
 function paNilaiAngka(s) {   // 二千二十六 → 2026; 0 kalau bukan angka yang wajar
   s = s.replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/[,，]/g, ''); if (/^[0-9]+$/.test(s)) return s.length < 9 ? Number(s) : 0;
@@ -15428,7 +15436,7 @@ function paPotong(teks) {
       if (es.length && !(kana && k === 1) && !(/^[万億]人$/.test(s) && /[0-9０-９一二三四五六七八九十百千何数]$/.test(teks.slice(0, i)))) {
         var e = paPilihEntri(es, s), lz = PA_LAZIM[s] || (kana && e.uk && k > 2), aj = paAjar(e, s, 1);
         var c = kana && !kata ? (e.kj.length && !lz ? (k === 2 ? 17 : k === 3 ? 13.5 : 11) : lz ? 8.5 : k === 2 ? 14 : 10.5) - (aj && k > 2 ? 2 : aj ? 1.5 : 0) : k === 1 ? 14 : kata && k < 3 ? 12 : 10 - Math.min(k, 6) * 0.35;
-        if (!kana && e.kj[0] !== s && !aj) c += 1; if (!kana && e.uk && !aj) c += 7; if (/^(ほうが|今日は|彼の|其の|此の|ですか|そうです|そうだ|そうですか|ですが|ますが|ですから|だから)$/.test(s)) c += /から$/.test(s) ? 0 : 20; if (kana && Object.prototype.hasOwnProperty.call(PA_PART, s) && !PA_LAZIM[s]) c += 8; if (s === 'とっても' && /[をで][ \u3000]*$/.test(teks.slice(0, i))) c += 25; if (/^ませんか?$/.test(s) || /^[一-鿿]が[一-鿿]+い$/.test(s) || s === 'いただき' || s === 'しようとする' || /^お願い(いた|致)します$/.test(s) || s === 'いただける' || s === '少々お待ちください' || s === 'できるだけ早く' || s === 'いな' || s === 'になると' || s === '外に') c += 25; if (s === '入れる' && /(でも|[はがも])[ \u3000]*$/.test(teks.slice(0, i)) && !/[をに]/.test(teks.slice(0, i).split(/[。、！？]/).pop())) c += 14; if (s === 'される' || s === 'たから' && i || s === 'おきて' || s === 'だろう' || /^(だから|ですから)$/.test(s) && i && !PA_TANDA.test(teks[i - 1]) || s === 'させる' || s === 'いけない' && /[にへ][ \u3000]*$/.test(teks.slice(0, i)) || paUngkapan(e) || s === '本の' || s === '降り' || /くなる$/.test(s)) c += 12; if (s === 'くるま' && /^で[ \u3000]*(いき|いく|いっ|行|き[まて]|来|かえ|帰)/.test(teks.slice(i + k))) c -= 5;
+        if (!kana && e.kj[0] !== s && !aj) c += 1; if (!kana && e.uk && !aj) c += 7; if (/^(ほうが|今日は|彼の|其の|此の|ですか|そうです|そうだ|そうですか|ですが|ますが|ですから|だから)$/.test(s)) c += /から$/.test(s) ? 0 : 20; if (kana && Object.prototype.hasOwnProperty.call(PA_PART, s) && !PA_LAZIM[s]) c += 8; if (s === 'とっても' && /[をで][ \u3000]*$/.test(teks.slice(0, i))) c += 25; if (/^ませんか?$/.test(s) || /^[一-鿿]が[一-鿿]+い$/.test(s) || s === 'いただき' || s === 'にあって' || s === 'しようとする' || /^お願い(いた|致)します$/.test(s) || s === 'いただける' || s === '少々お待ちください' || s === 'できるだけ早く' || s === 'いな' || s === 'になると' || s === '外に') c += 25; if (s === '入れる' && /(でも|[はがも])[ \u3000]*$/.test(teks.slice(0, i)) && !/[をに]/.test(teks.slice(0, i).split(/[。、！？]/).pop())) c += 14; if (s === 'される' || s === 'たから' && i || s === 'おきて' || s === 'だろう' || /^(だから|ですから)$/.test(s) && i && !PA_TANDA.test(teks[i - 1]) || s === 'させる' || s === 'いけない' && /[にへ][ \u3000]*$/.test(teks.slice(0, i)) || paUngkapan(e) || s === '本の' || s === '降り' || /くなる$/.test(s)) c += 12; if (s === 'くるま' && /^で[ \u3000]*(いき|いく|いっ|行|き[まて]|来|かえ|帰)/.test(teks.slice(i + k))) c -= 5;
         if (!kana && k === 1 && e.p.length === 1 && /^(suf|pref|ctr)$/.test(e.p[0])) c -= 1;
         var pj = paJenisUtama(e), t2 = /^v/.test(pj) ? 'v' : pj === 'adj-i' || pj === 'adj-ix' ? 'ai' : pj === 'adj-na' ? 'na' : 'n';
         maju(i, { x: s, t: t2 === 'v' || t2 === 'ai' ? 'v' : 'n', b: s, e: e, kana: kana, lz: lz, s: [] }, c, t2);
@@ -15450,7 +15458,8 @@ function paPotong(teks) {
         if (/^よん[だで]/.test(s) && /(ほん|しんぶん|てがみ|まんが|ざっし|しょうせつ|メール|ブログ|きょうかしょ|本|新聞)を[ \u3000]*$/.test(dpn)) utamakan('よむ');
         if (/^放っ/.test(s)) utamakan('放る');
         if (/^いっ[てた]/.test(s)) utamakan(/[にへ][ \u3000]*$/.test(dpn) ? 'いく' : 'いう');
-        if (/^あ(っ[てた]|い(ま|た))/.test(s)) utamakan(/(だち|達|さん|人|ひと|先生|せんせい|彼|彼女|かのじょ|かれ|くん|ちゃん)[にと][ \u3000]*$/.test(dpn) ? 'あう' : 'ある');
+        if (/^にあ/.test(s) && /(目|事故|被害)$/.test(dpn)) continue;
+        if (/^あ(っ[てた]|い(ま|た))/.test(s)) utamakan(/(だち|達|さん|人|ひと|先生|せんせい|彼|彼女|かのじょ|かれ|くん|ちゃん)[にと][ \u3000]*$|(目|事故|被害)に[ \u3000]*$/.test(dpn) ? 'あう' : 'ある');
         if (/^おき/.test(s) || /^き(ま|て|た)/.test(s)) {   // おきる / おく, くる / きる: lihat を di depannya
           var wo = /を[ \u3000]*$/.test(teks.slice(0, i)), mau = /^お/.test(s) ? (wo ? 'おく' : 'おきる') : wo ? 'きる' : 'くる', c0 = as.filter(function (x) { return x.b === mau && (mau !== 'きる' || /^v1/.test(paJenisUtama(x.e))); })[0]; if (c0) as.unshift(c0);
         }
@@ -15490,8 +15499,11 @@ function paPotong(teks) {
     if (/^注[いがぎぐげご]/.test(t.x) && p && p.x === 'を' && out[n - 2] && /(酒|ビール|ワイン|お茶|コーヒー)$/.test(out[n - 2].x)) t.h = String(t.h).replace(/^そそ/, 'つ');
     if (t.x === '気味' && !(p && /^(v|n)$/.test(p.t))) t.h = 'きみ';
     if (t.x === '額' && q && q.x === 'に' && out[n + 2] && /^(手|汗|しわ)/.test(out[n + 2].x)) { t.h = 'ひたい'; t.a = 'dahi'; t.ek = 1; }
+    if (t.x === 'そう' && p && (p.t === 'v' || p.x === 'だ') && q && /^(です|でし|だ)/.test(q.x)) { t.a = 'katanya'; t.ek = 1; t.t = 'kop'; delete t.e; }
     if (t.x === 'ただいま' && q && q.t !== 'tanda') { t.a = 'saat ini'; t.ek = 1; }
     if (t.x === '人' && p && /[万億]$/.test(p.x)) { t.h = 'にん'; }
+    var hr = p && q && /[（(]$/.test(p.x) && /^[）)・]/.test(q.x) && { '日': ['にち', 'Minggu'], '月': ['げつ', 'Senin'], '火': ['か', 'Selasa'], '水': ['すい', 'Rabu'], '木': ['もく', 'Kamis'], '金': ['きん', 'Jumat'], '土': ['ど', 'Sabtu'] }[t.x];
+    if (hr) { t.h = hr[0]; t.a = 'hari ' + hr[1]; t.ek = 1; }
     if (t.x === '主' && q && /^[なに]$/.test(q.x)) { t.h = 'おも'; t.a = 'utama'; delete t.e; }
     if (t.x === '角' && p && p.x === 'の' && out[n - 2] && /(牛|鹿|羊|動物|鬼|山羊)$/.test(out[n - 2].x)) t.h = 'つの';
     if (t.x === '方' && p && (p.t === 'v' && /(た|だ|ない|いる)$/.test(p.x) && q && /^(は|へ|も|には|。)$/.test(q.x) || p.x === 'ない' && q && /^(は|へ|も|には)$/.test(q.x) || /^(この|その|あの|どの)$/.test(p.x) && !(q && /^(が|の)$/.test(q.x)) || p.x === 'の' && out[n - 2] && /^(男|女|男性|女性|年配|外国|担当|お年寄り|別|希望|利用|お持ち|持ち|以上|以下|未満)$/.test(out[n - 2].x))) { t.h = 'かた'; t.a = 'orang (sopan)'; delete t.e; }
@@ -15503,6 +15515,14 @@ function paPotong(teks) {
   });
   out.forEach(function (t, n) { var q = out[n + 1]; if (q) paBunyiAngka(t, q); if (q && q.b === 'する' && t.e && t.e.p.indexOf('vs') >= 0) t.vs = 1; });
   // gabungkan huruf tak dikenal yang berurutan
+  out = out.reduce(function (r, t, n) {   // 食べたそうです / できたそうだ = katanya, bukan "ingin"
+    var o = out[n + 1], x1 = t.x.slice(0, -2);
+    if (t.t === 'v' && /たそう$/.test(t.x) && o && /^(です|でし|だ)/.test(o.x) && t.s && t.s.some(function (z) { return /^たい/.test(z[1]); })) {
+      var as = paAsal(x1).filter(function (q) { return q.b === t.b; })[0];
+      if (as) { var k = {}, y; for (y in t) k[y] = t[y]; k.x = x1; k.h = String(t.h).slice(0, -2); k.s = as.s; r.push(k); r.push({ x: 'そう', h: 'そう', t: 'kop', b: 'そう', a: 'katanya', ek: 1, s: [] }); return r; }
+    }
+    r.push(t); return r;
+  }, []);
   return out.reduce(function (a, t) { var p = a[a.length - 1]; if (t.t === 'x' && p && p.t === 'x') p.x += t.x; else a.push(t); return a; }, []);
 }
 
@@ -15706,6 +15726,7 @@ var PA_POLA = [
 // kartu yang ditulis dengan 〜 (N2, EXTRA, dll.): pola tulisan dibuat dari nama kartunya
 // aturan tambahan. Kolom 3 = jenis kata tempat pola mulai: v (kata kerja/sifat), vk (kata kerja), vkop (v atau だ/です), part (partikel), partv (partikel sesudah kata kerja)
 var PA_POLA2 = [
+  ["のように", "BP-N4-L18-2"],
   ["し(?=、|。|$)", "BP-N4-L12-4", "part"],
   ["ないと(?!思|おも|言|い[うっわけ]|聞|きい|だめ|ダメ|困|の|は|も|し|、|。)(?=[一-鿿ぁ-ん])", "BP-N4-L13-1"],
   ["ばかり(?!か|に|で(は|も)|だ)", "BP-N4-L31-2", "bk"],
@@ -15945,6 +15966,15 @@ var PA_SEDANG = /^(遊ぶ|寝る|降る|泣く|走る|歩く|待つ|働く|言�
 function paPalsu(id, x, sblm, habis, di, tok) {   // tulisan sama, artinya bukan pola itu
   var v = di && di.t === 'v' ? di : null;
   if (PA_AWAL.test(id) && sblm && !(/^(そこで|すると)/.test(x) ? /[。！？!?」「\n]$/ : /[。、！？!?」「\n]$/).test(sblm)) return true;
+  if (id === 'BP-N4-L08-1' && tok.some(function (t) { return t.i === sblm.length + 1 && t.b !== 'おく' && t.b !== '置く'; })) return true;   // 安くて＋おいしい
+  if (id === 'BP-N4-L25-2' && tok.some(function (t) { return t.i > sblm.length && t.i < sblm.length + x.length && (t.s || []).some(function (z) { return /使役受身/.test(z[1]); }); })) return true;   // を掃除させられた
+  if (/^のように$/.test(x) && /(ご存[じ知]|次|以下|上記|前|この|その|あの|ど|こ|そ|あ|い?つも)$/.test(sblm)) return true;
+  if (id === 'BP-N3-W5D2-1' && v && /^(引き|取り|持ち|見|売り|打ち|仕|召し|申し|呼び|積み|切り|値|立ち|盛り|思い|お召し)(上げる|上がる)$/.test(v.b)) return true;   // satu kata sendiri
+  if (/^(BP-N3-X10-2|BP-N2-W4D2-[234])$/.test(id) && /^(次第|しだい)/.test(x)) {
+    var sd = tok.filter(function (t) { return t.i + t.x.length === sblm.length; })[0], ren = sd && sd.t === 'v' && !/[るくすつむぬぐぶうただ]$/.test(sd.x) || sd && /^(でき|決まり|終わり|届き|戻り|着き)$/.test(sd.x);
+    var jd = ren ? 'BP-N2-W4D2-3' : sd && sd.t === 'v' ? 'BP-N2-W4D2-4' : 'n';
+    if (sd && (jd === 'n' ? /^BP-N2-W4D2-[34]$/.test(id) : id !== jd)) return true;
+  }
   if (/^それに$/.test(x) && /^し[てた]/.test(habis)) return true;
   if (/^BP-N4-(L10-1|X1-3)$/.test(id) && !/てあ|であ/.test(x)) {
     var a = sblm.length + (x[0] === 'が' ? 1 : 0), z = sblm.length + x.length, vv = tok.filter(function (t) { return t.i >= a && t.i < z && t.t === 'v'; });
@@ -16247,6 +16277,11 @@ function paHenkaCari1(q) {   // [{b, h, j, e, s}]
       add(d + 'する', paBaca(d, d, e) + 'する', 'vs-i', e, a.s.map(function (z) { return [d + z[0], z[1]]; })); break;
     }
   }
+  var sk = !out.length && q.match(/^([一-鿿])([さしすせそ].*)$/), es = sk && paEntri(sk[1] + 'する').filter(function (x) { return x.p.indexOf('vs-s') >= 0; })[0];   // 対する, 達する, 愛する
+  if (es) {
+    var bs = sk[1] === '愛' ? '愛す' : '', as = sk[2] === 'する' ? { s: [] } : paAsal(sk[2]).filter(function (x) { return x.b === 'する'; })[0], bc = paBaca(sk[1] + 'する', sk[1] + 'する', es);
+    if (bs) add(bs, bc.slice(0, -1).replace(/す$/, '') + 'す', 'v5s', paEntri(bs)[0] || es); else if (as) add(sk[1] + 'する', bc, 'vs-i', es, as.s.map(function (z) { return [sk[1] + z[0], z[1]]; }));
+  }
   for (var z = q.length - 1; !out.length && z > 0; z--) {   // 元気な, 静かだった → kata sifat な
     var en = paEntri(q.slice(0, z)).filter(function (x) { return x.p.indexOf('adj-na') >= 0; })[0]; if (!en) continue;
     var nb = paKonjug(q.slice(0, z), q.slice(0, z), 'adj-na').filter(function (f) { return f.k === q; })[0];
@@ -16259,7 +16294,10 @@ function paHenkaCari1(q) {   // [{b, h, j, e, s}]
   pas = pas.filter(function (r) { return !akhir(r); }).concat(pas.filter(akhir));
   return pas.slice(0, 6);   // paling mungkin di depan
 }
-function paJanggal(b, n) {   // bentuk yang tidak dipakai: できられる, くれさせる, 分かれる
+var PA_ALAMI = /^(降る|咲く|枯れる|壊れる|こわれる|割れる|折れる|破れる|切れる|汚れる|始まる|閉まる|付く|消える|止む|足りる|減る|増える|晴れる|曇る|乾く|濡れる|ぬれる|燃える|沸く|冷える|冷める|起こる|見つかる|決まる|治る|直る|かかる|掛かる|要る|空く|混む|込む|鳴る|光る|売れる|生まれる|似る|痛む|腐る|届く|溶ける|焼ける|煮える|あふれる|当たる|余る|建つ|違う|聞こえる|吹く|揺れる|育つ|伸びる|広がる|深まる|高まる|役立つ|流行る|はやる)$/;   // terjadi sendiri: tidak ada "ingin", "ayo", perintah, "bisa"
+function paJanggal(b, n, j, h) {
+  if (/^[一-鿿]する$/.test(b) && /^可能/.test(n) && j === 'vs-i') return true;   // 対できる
+  if ((PA_ALAMI.test(b) || b === '開く' && h === 'あく' || b === 'いる' && /^v5/.test(j)) && (/^(意向|命令|禁止|たい|可能|使役受身)/.test(n) || /^受身/.test(n) && !/^(降る|吹く)$/.test(b) || /^使役/.test(n) && /^v1/.test(j))) return true;   // bentuk yang tidak dipakai: できられる, くれさせる, 分かれる
   if (/^(できる|出来る|見える|聞こえる)$/.test(b)) return /^(意向|命令|禁止|たい|可能|受身|使役)/.test(n);
   if (/^(くれる|くださる|下さる)$/.test(b)) return /^(意向|禁止|たい|可能|受身|使役)/.test(n);
   return /^(わかる|分かる)$/.test(b) && /^(可能|受身)/.test(n);
@@ -16270,7 +16308,7 @@ function paHenka(el) {
   var h = el.querySelector('#paH'), go = function () {
     if (!u.q) { h.innerHTML = ''; return; }
     var R = paHenkaCari(u.q); if (!R.length) { h.innerHTML = '<p class="empty">Tidak ditemukan</p>'; return; }
-    var r = R[u.i] || R[0], F = paKonjug(r.b, r.h, r.j).filter(function (f) { return !paJanggal(r.b, f.n); }), g = '', aj = paAjar(r.e, r.b);
+    var r = R[u.i] || R[0], F = paKonjug(r.b, r.h, r.j).filter(function (f) { return !paJanggal(r.b, f.n, r.j, r.h); }), g = '', aj = paAjar(r.e, r.b);
     h.innerHTML = (R.length > 1 ? '<div class="pa-row">' + R.map(function (x, i) { return '<button type="button" class="chipbtn" data-n="' + i + '" aria-pressed="' + (x === r) + '"' + (x === r ? ' style="border-color:var(--accent);background:var(--accent-soft)"' : '') + ' lang="ja">' + esc(x.b) + (x.h !== x.b ? '（' + esc(x.h) + '）' : R.some(function (y) { return y !== x && y.b === x.b && y.h === x.h; }) ? '（gol. ' + (/^v1/.test(x.j) ? 2 : /^v5/.test(x.j) ? 1 : 3) + '）' : '') + '</button>'; }).join('') + '</div>' : '') +
       '<div class="pa-det"><h4 lang="ja">' + esc(r.b) + '<small>' + esc(r.h) + '</small></h4><p>' + (aj && aj.a ? esc(aj.a) : esc(artiPendek(r.e.en)) + ' <span class="pa-ket">(Inggris)</span>') + '</p><p class="pa-ket">' + PA_GOL(r.j) + '</p>' + (r.s.length ? '<p><b>Asal ' + esc(r.s[r.s.length - 1][0]) + '</b></p>' + paLangkah(r) : '') + '</div>' +
       '<table class="pa-tabel"><tbody>' + F.map(function (f) {
@@ -16327,12 +16365,13 @@ function paShadow(el) {
   $('#paLv').onchange = function () { u.lv = this.value; u.id = ''; pindah(0); }; $('#paL').onchange = function () { u.id = this.value; pindah(0); };
   $('#paMn').onclick = function () { pindah(u.i - 1); }; $('#paMj').onclick = function () { pindah(u.i + 1); };
   $('#paLj').onchange = function () { u.laju = Number(this.value); }; $('#paBc').onchange = function () { u.baca = this.checked; paBerhenti(); paShadow(el); }; $('#paAr').onchange = function () { u.arti = this.checked; paBerhenti(); paShadow(el); };
-  var contoh = function () { return paUcap(k.c.jp.replace(/[①-⑳]\s*/g, '').replace(/[（()）]/g, '').replace(/[／\/]/g, '、'), u.laju); };
+  var contoh = function () { return paUcap(k.c.jp.replace(/[①-⑳]\s*/g, '').replace(/[（()）]/g, '').replace(/[／\/=＝]/g, '、'), u.laju); };
   var putar = function () { return new Promise(function (ok, no) { var a = PA_REK.au = new Audio(PA_REK.url); a.onended = ok; a.onpause = ok; a.onerror = function () { no(new Error('Rekaman gagal diputar.')); }; a.play().catch(no); }); };
   var gagal = function (e) { S(e.message || 'Gagal.'); };
-  $('#paDg').onclick = function () { paBerhenti(); contoh().then(function () { S(''); }, gagal); };
-  $('#paPt').onclick = function () { paBerhenti(); putar().then(function () { S(''); }, gagal); };
-  $('#paBd').onclick = function () { paBerhenti(); var no = PA_REK.no; contoh().then(function () { if (no !== PA_REK.no) return; return putar().then(function () { S(''); }); }).catch(gagal); };
+  var stop = function () { paBerhenti(); var b = $('#paRk'); b.textContent = 'Rekam'; b.classList.remove('pa-rek'); };
+  $('#paDg').onclick = function () { stop(); contoh().then(function () { S(''); }, gagal); };
+  $('#paPt').onclick = function () { stop(); putar().then(function () { S(''); }, gagal); };
+  $('#paBd').onclick = function () { stop(); var no = PA_REK.no; contoh().then(function () { if (no !== PA_REK.no) return; return putar().then(function () { S(''); }); }).catch(gagal); };
   $('#paRk').onclick = function () {
     if (PA_REK.mr && PA_REK.mr.state === 'recording') { PA_REK.mr.stop(); return; }
     paBerhenti(); var no = PA_REK.no;
@@ -16342,7 +16381,7 @@ function paShadow(el) {
       if (no !== PA_REK.no || !document.body.contains(el)) { st.getTracks().forEach(function (t) { t.stop(); }); return; }
       var ch = [], mr = new MediaRecorder(st); PA_REK.st = st; PA_REK.mr = mr;
       mr.ondataavailable = function (e) { if (e.data && e.data.size) ch.push(e.data); };
-      mr.onstop = function () { clearTimeout(tm); st.getTracks().forEach(function (t) { t.stop(); }); PA_REK.st = PA_REK.mr = null; paBuangRek(); PA_REK.url = URL.createObjectURL(new Blob(ch, { type: mr.mimeType })); if (document.body.contains(el) && $('#paRk')) { paShadow(el); } };
+      mr.onstop = function () { clearTimeout(tm); st.getTracks().forEach(function (t) { t.stop(); }); PA_REK.st = PA_REK.mr = null; paBuangRek(); if (ch.length) PA_REK.url = URL.createObjectURL(new Blob(ch, { type: mr.mimeType })); if (document.body.contains(el) && $('#paRk')) { paShadow(el); } };
       var tm = setTimeout(function () { if (mr.state === 'recording') mr.stop(); }, 30000);
       mr.start(); var b = $('#paRk'); b.textContent = 'Selesai'; b.classList.add('pa-rek'); S('');
     }).catch(function (e) { S(e && e.name === 'NotAllowedError' ? 'Mikrofon belum diizinkan.' : 'Mikrofon tidak bisa dipakai.'); });
