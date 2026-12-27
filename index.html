@@ -9379,7 +9379,8 @@ function arAdvance(br, dq) {
 /* ---------- babak hukuman (bracket pecundang) untuk sistem gugur ---------- */
 function arPbSj(t) { return Math.max(1, +((t && t.cfg && t.cfg.souji) || 1)); }
 function arPbBuat(t, br) {
-  var pool = [], seen = {}, add = function (k) { if (k && k !== '#BYE' && !seen[k]) { seen[k] = 1; pool.push(k); } };
+  var orang = Object.keys(t.peserta || {}).some(function (k) { return !arIsBot(k); });
+  var pool = [], seen = {}, add = function (k) { if (k && !(orang && arIsBot(k)) && k !== '#BYE' && !seen[k]) { seen[k] = 1; pool.push(k); } };
   br.forEach(function (rd, r) {
     if (t.cfg.pb === 'b1' && r > 0) return;
     rd.forEach(function (m) { if (m.w && m.m && m.b && m.m !== '#BYE' && m.b !== '#BYE') add(m.w === m.m ? m.b : m.m); });
@@ -9449,7 +9450,29 @@ function arRingHTML() {
 // Sensei masuk ke turnamen lain padahal host turnamen sebelumnya masih jalan → hentikan yang lama
 // supaya tombol ▶ Mulai di turnamen baru tidak terkunci (19 Nov 2026)
 function arHostLepas(code) {
-  if (AR.hostRun && AR.hostRunCode !== code) { AR.lmStop = true; AR.hostCmd = 'stop'; AR.hostRun = false; AR.hostRunCode = null; }
+  if (AR.hostRun && AR.hostRunCode !== code) { AR.hostTok = null; AR.hostCmd = 'stop'; AR.hostRun = false; AR.hostRunCode = null; }
+}
+// pertandingan yang dihentikan karena Sensei pindah turnamen: tidak dicatat, bisa dimulai lagi
+function arBatalMatch(mref, mid) {
+  mref.child('id').once('value').then(function (s) { if (s.val() === mid) return mref.remove(); }).catch(function () {});
+}
+// jalankan fn dengan data turnamen X, walaupun Sensei sedang di halaman lain
+function arDgn(X, fn) {
+  if (AR.code === X.code && AR.t) { AR.br = X.br; AR.jd = X.jd; AR.pb = X.pb; return fn(); }
+  var L = { code: AR.code, t: AR.t, br: AR.br, jd: AR.jd, pb: AR.pb };
+  Object.assign(AR, X);
+  try { return fn(); } finally { Object.assign(AR, L); }
+}
+function arUrai(x, d) { try { return x ? JSON.parse(x) : d; } catch (e) { return d; } }
+// turnamen dibuka lagi: bereskan yang sudah habis, atau lanjutkan liga otomatis
+function arLanjut() {
+  var t = AR.t; if (!t || !AR.isHost || t.selesai || AR.hostRun || arIsMulti(t)) return;
+  if (t.match && t.match.status !== 'selesai') return;
+  if (arIsLiga()) {
+    if (arIsBebas() || !AR.jd.some(function (m) { return m.w; })) return;
+    if (AR.jd.some(function (m) { return !m.w; })) { if (t.cfg.auto) arAutoNext(); return; }
+  } else if (!AR.br || !AR.br.length) return;
+  arCekSelesai(); arRenderBr();
 }
 function arRoom(code, isHost) {
   arHostLepas(code);
@@ -9472,11 +9495,11 @@ function arRoom(code, isHost) {
     document.getElementById('arProj').onclick = function () { tog(true); };
     document.getElementById('arProjX').onclick = function () { tog(false); };
   }
-  arHPpaint();
+  arHPpaint(); var buka = false;
   arOn(AR.db.ref('arena/t/' + code), function (s) {
     var t = s.val(); if (!t) { arPanel().innerHTML = '<p class="error">Turnamen sudah dihapus.</p>'; return; }
     if (arIsMulti(t)) { arRoomMulti(code, isHost); return; }
-    AR.t = t;
+    AR.t = t; if (isHost && !buka) { buka = true; arT(arLanjut, 10000); }
     try { AR.br = JSON.parse(t.br || '[]'); } catch (e) { AR.br = []; }
     try { AR.jd = JSON.parse(t.jd || '[]'); } catch (e) { AR.jd = []; }
     try { AR.pb = t.pb ? JSON.parse(t.pb) : null; } catch (e) { AR.pb = null; }
@@ -9963,7 +9986,7 @@ async function arHostMatch(kind, ri, mi) {
   var LJ = AR.jd, LB = AR.br, PB = AR.pb, list = liga ? LJ : pk ? PB.r[ri] : LB[ri], mt = list[mi], hadir = t.hadir || {};
   if (!hadir[mt.m] || !hadir[mt.b]) { alert('Kedua peserta harus sudah masuk arena.'); return; }
   if ((!arSiapK(t, mt.m) || !arSiapK(t, mt.b)) && !confirm('Belum semua menekan Ready: ' + [mt.m, mt.b].filter(function (k) { return !arSiapK(t, k); }).map(function (k) { return t.peserta[k].nama; }).join(', ') + '.\nTetap mulai sekarang?')) return;
-  AR.hostRun = true; AR.hostRunCode = AR.code; AR.hostCmd = null; AR.spQ = []; arRenderBr();
+  AR.hostRun = true; AR.hostRunCode = AR.code; AR.hostCmd = null; AR.spQ = []; var tok = AR.hostTok = {}, mid = Date.now(); arRenderBr();
   var base = AR.db.ref('arena/t/' + code), mref = base.child('match'), TS = firebase.database.ServerValue.TIMESTAMP;
   var cfg = t.cfg || {}, n = cfg.n || 10, dur = cfg.dur || 10, H = cfg.hp || 100;
   var LM = cfg.game === 'lempar', lmTh = Math.random() < .5 ? 'merah' : 'biru', lmB = null, LR = null;
@@ -9996,15 +10019,15 @@ async function arHostMatch(kind, ri, mi) {
       });
       return out;
     };
-    await mref.set({ id: Date.now(), kind: kind, ri: ri, mi: mi, merah: P1.merah, biru: P1.biru, hp: hp, hpMax: H, benar: benar, status: 'mulai', n: n, qi: -1, itd: D, game: LM ? 'lempar' : null });
-    await arSleep(2600);
+    await mref.set({ id: mid, kind: kind, ri: ri, mi: mi, merah: P1.merah, biru: P1.biru, hp: hp, hpMax: H, benar: benar, status: 'mulai', n: n, qi: -1, itd: D, game: LM ? 'lempar' : null });
+    await arSleep(2600); if (AR.hostTok !== tok) throw AR_BATAL;
     for (qi = 0; qi < (LM ? n * 2 : n); qi++) {
       var q = arNextQ(); if (!q) throw new Error('Soal habis.');
       var d = q.t === 'isian' ? Math.round(dur * 1.5) : dur;
       var pub = { t: q.t, p: q.p, t0: TS, dur: d }; if (q.t === 'pg') pub.o = q.o;
       await mref.update(Object.assign({ qi: qi, status: 'soal', q: pub, kunci: null, kunciTeks: null, jaw: null, sudah: null, ev: null }, LM ? { fase: null, lm: { th: lmTh } } : {}));
       var t0 = (await mref.child('q/t0').once('value')).val();
-      var got = await arWaitAns(code, qi, d * 1000, mref);
+      var got = await arWaitAns(code, qi, d * 1000, mref); if (AR.hostTok !== tok) throw AR_BATAL;
       if (AR.hostCmd) break;
       var res = {};
       S.forEach(function (s) {
@@ -10034,7 +10057,7 @@ async function arHostMatch(kind, ri, mi) {
       });
       ambilNonton().forEach(function (x) { if (x.heal) heals.push(x); else steps.push(x); });
       arSpAmbil(D).forEach(function (x) { if (x.heal) heals.push(x); else steps.push(x); });
-      if (LM) { LR = await arLmThrow({ mref: mref, code: code, qi: qi, th: lmTh, res: res, q: q, d: d, bomb: lmB, ang: cfg.angin }); steps = steps.concat(LR.steps); qi++; lmTh = O[lmTh]; }
+      if (LM) { LR = await arLmThrow({ mref: mref, code: code, qi: qi, th: lmTh, res: res, q: q, d: d, bomb: lmB, ang: cfg.angin }); if (AR.hostTok !== tok) throw AR_BATAL; steps = steps.concat(LR.steps); qi++; lmTh = O[lmTh]; }
       // game lempar: serangan dari item penonton/bomb jangan diperagakan sebagai pukulan petinju (19 Nov 2026)
       if (LM) steps.forEach(function (s) { if (s.att) { s.att = null; s.k = 'hit'; } });
       steps = heals.concat(steps);
@@ -10052,12 +10075,17 @@ async function arHostMatch(kind, ri, mi) {
       else { upd.kunci = q.k; upd.jaw = { merah: res.merah.raw == null ? -1 : res.merah.raw, biru: res.biru.raw == null ? -1 : res.biru.raw }; }
       await mref.update(upd);
       arShowEx(q, res);
-      await arSleep(1800 + 950 * used.length + (LM && LR ? LR.fly : 0));
+      await arSleep(1800 + 950 * used.length + (LM && LR ? LR.fly : 0)); if (AR.hostTok !== tok) throw AR_BATAL;
       if (AR.hostCmd) break;
       if (hp.merah <= 0 || hp.biru <= 0) break;
     }
     var w, cmd = AR.hostCmd; AR.hostCmd = null;
-    var dqx = Object.assign({}, (AR.t && AR.t.dq) || {}), dqk = cmd && cmd.k === 'dq' ? (cmd.s === 'merah' ? mt.m : mt.b) : null;
+    // ambil data terbaru turnamen ini (bisa berubah selama tanding; Sensei bisa sedang di halaman lain)
+    var tt = AR.code === code && AR.t ? AR.t : (await base.once('value')).val(); if (!tt) throw AR_BATAL;
+    var X = { code: code, t: tt, br: arUrai(tt.br, LB), jd: arUrai(tt.jd, LJ), pb: arUrai(tt.pb, PB) };
+    var lb = liga ? X.jd : pk ? X.pb && X.pb.r[ri] : X.br[ri], mb = lb && lb[mi];
+    if (mb && mb.m === mt.m && mb.b === mt.b) { mt = mb; LJ = X.jd; LB = X.br; PB = X.pb; } else { X.jd = LJ; X.br = LB; X.pb = PB; }
+    var dqx = Object.assign({}, tt.dq || {}), dqk = cmd && cmd.k === 'dq' ? (cmd.s === 'merah' ? mt.m : mt.b) : null;
     if (dqk) { dqx[dqk] = true; w = O[cmd.s]; }
     else if (cmd && cmd.k === 'draw') w = null;
     else if (hp.merah !== hp.biru) w = hp.merah > hp.biru ? 'merah' : 'biru';
@@ -10068,15 +10096,15 @@ async function arHostMatch(kind, ri, mi) {
     if (dqk) await base.child('dq/' + dqk).set(true);
     await mref.update({ status: 'selesai', pemenang: w, cara: cara });
     if (!w && !liga) { // draw di sistem gugur / babak hukuman = tanding ulang
-      if (AR.hostRunCode === code) AR.hostRun = false; if (AR.code === code) arRenderBr(); return;
+      if (AR.hostTok === tok) AR.hostRun = false; if (AR.code === code) arRenderBr(); return;
     }
     mt.w = !w ? '#DRAW' : w === 'merah' ? mt.m : mt.b;
     if (dqk) mt.dq = 1;
     var babak;
-    if (liga) { mt.hp = { merah: hp.merah, biru: hp.biru }; mt.bn = { merah: benar.merah, biru: benar.biru }; AR.jd = LJ; await base.child('jd').set(JSON.stringify(LJ)); babak = 'Liga #' + (mi + 1); }
-    else if (pk) { arPbMaju(PB, arPbSj(t)); arPbAuto(PB, dqx, arPbSj(t)); AR.pb = PB; await base.child('pb').set(JSON.stringify(PB)); babak = 'Babak hukuman ronde ' + (ri + 1); }
-    else { arAdvance(LB, dqx); AR.br = LB; await base.child('br').set(JSON.stringify(LB)); babak = arRoundName(ri, LB.length); }
-    if (dqk) await arDqProses(dqx);
+    if (liga) { mt.hp = { merah: hp.merah, biru: hp.biru }; mt.bn = { merah: benar.merah, biru: benar.biru }; await base.child('jd').set(JSON.stringify(LJ)); babak = 'Liga #' + (mi + 1); }
+    else if (pk) { arPbMaju(PB, arPbSj(t)); arPbAuto(PB, dqx, arPbSj(t)); await base.child('pb').set(JSON.stringify(PB)); babak = 'Babak hukuman ronde ' + (ri + 1); }
+    else { arAdvance(LB, dqx); await base.child('br').set(JSON.stringify(LB)); babak = arRoundName(ri, LB.length); }
+    if (dqk) { X.t = Object.assign({}, X.t, { dq: dqx }); await arDgn(X, function () { return arDqProses(dqx); }); }
     call('arenaSimpanHasil', state.token, {
       turnamen: t.nama, kode: code, babak: babak, merah: t.peserta[mt.m].u, biru: t.peserta[mt.b].u,
       pemenang: mt.w === '#DRAW' ? 'seri' : t.peserta[mt.w].u, cara: cara, hp_merah: hp.merah, hp_biru: hp.biru,
@@ -10088,19 +10116,19 @@ async function arHostMatch(kind, ri, mi) {
     if (cara === 'KO') lst.push({ u: wu, jenis: 'ko', alasan: 'Bonus K.O.', ref: pr + wu + ':k' });
     if (!pk) call('arenaPoin', state.token, lst).catch(function () {});
     if (SP.length) call('arenaPakaiSenjata', state.token, SP).catch(function () {});
-    arCekSelesai();
+    arDgn(X, function () { arCekSelesai(); });
   } catch (e) {
     if (sref) sref.off('value', sh);
-    alert('Pertandingan berhenti: ' + arErr(e));
+    if (e === AR_BATAL) arBatalMatch(mref, mid); else alert('Pertandingan berhenti: ' + arErr(e));
   }
-  if (AR.hostRunCode === code) AR.hostRun = false;
+  if (AR.hostTok === tok) AR.hostRun = false;
   if (AR.code === code) {
     arRenderBr();
     if (liga && (t.cfg || {}).auto) arT(arAutoNext, 6000);
   }
 }
 function arAutoNext() {
-  if (AR.hostRun || !AR.t || !arIsLiga()) return;
+  if (AR.hostRun || !AR.t || !arIsLiga() || (AR.t.match && AR.t.match.status !== 'selesai')) return;
   var hadir = AR.t.hadir || {}, tunggu = false;
   for (var i = 0; i < AR.jd.length; i++) {
     var m = AR.jd[i];
@@ -10461,7 +10489,8 @@ function arRanks1v1(t) {
   if (L >= 2) br[L - 2].forEach(function (m) { var x = kalah(m); if (x) r[3].push(x); });
   return r;
 }
-function arHadiahBeri(t, R) {
+function arHadiahBeri(t, R, kode) {
+  kode = kode || AR.code;
   var hj = (t && t.cfg && t.cfg.hadiah) || {}, list = [], info = [], bl = [];
   [1, 2, 3].forEach(function (n) {
     var h = hj['j' + n], ks = (R[n] || []).filter(function (k) { return t.peserta[k]; }); if (!h || !h.id || !ks.length) return;
@@ -10470,10 +10499,10 @@ function arHadiahBeri(t, R) {
     bl.push({ j: n, nama: ks.map(function (k) { return t.peserta[k].nama; }), keys: ks });
   });
   if (!list.length) return;
-  call('arenaHadiahJuara', state.token, { kode: AR.code, list: list }).then(function (r) {
+  call('arenaHadiahJuara', state.token, { kode: kode, list: list }).then(function (r) {
     if (r && r.dobel) return;
-    AR.db.ref('arena/t/' + AR.code + '/hadiahInfo').set('🎁 Hadiah · ' + info.join(' · '));
-    AR.db.ref('arena/t/' + AR.code + '/hadiahBuka').set({ ts: Date.now(), list: bl });
+    AR.db.ref('arena/t/' + kode + '/hadiahInfo').set('🎁 Hadiah · ' + info.join(' · '));
+    AR.db.ref('arena/t/' + kode + '/hadiahBuka').set({ ts: Date.now(), list: bl });
   }).catch(function (e) { alert('Hadiah juara gagal diberikan: ' + arErr(e)); });
 }
 function arPlayMulti(m) {
@@ -10543,7 +10572,7 @@ async function arHostMulti() {
   if (keys.length < 2) { alert('Minimal 2 peserta harus sudah masuk arena.'); return; }
   var tm = t.tim || {};
   if (tim && (!keys.some(function (k) { return tm[k] !== 'biru'; }) || !keys.some(function (k) { return tm[k] === 'biru'; }))) { alert('Kedua tim harus punya anggota yang sudah masuk.'); return; }
-  AR.hostRun = true; AR.hostRunCode = AR.code;
+  AR.hostRun = true; AR.hostRunCode = AR.code; var tok = AR.hostTok = {}, mid = Date.now();
   var gb = document.getElementById('arGoM'); if (gb) gb.disabled = true;
   var n = cfg.n || 15, dur = cfg.dur || 10, H = cfg.hp || 100, TS = firebase.database.ServerValue.TIMESTAMP;
   var mref = AR.db.ref('arena/t/' + code + '/match');
@@ -10560,8 +10589,8 @@ async function arHostMulti() {
   var qi = 0;
   try {
     await AR.db.ref('arena/j/' + code).remove();
-    await mref.set({ id: Date.now(), kind: tim ? 'T' : 'F', status: 'mulai', n: n, qi: -1, hpMax: H, p: P, teams: teams, itd: D });
-    await arSleep(2600);
+    await mref.set({ id: mid, kind: tim ? 'T' : 'F', status: 'mulai', n: n, qi: -1, hpMax: H, p: P, teams: teams, itd: D });
+    await arSleep(2600); if (AR.hostTok !== tok) throw AR_BATAL;
     for (qi = 0; qi < n; qi++) {
       var alive = keys.filter(function (k) { return !P[k].out; });
       var q = arNextQ(); if (!q) throw new Error('Soal habis.');
@@ -10569,7 +10598,7 @@ async function arHostMulti() {
       var pub = { t: q.t, p: q.p, t0: TS, dur: d }; if (q.t === 'pg') pub.o = q.o;
       await mref.update({ qi: qi, status: 'soal', q: pub, kunci: null, kunciTeks: null, jaw: null, sudah: null, ev: null });
       var t0 = (await mref.child('q/t0').once('value')).val();
-      var got = await arWaitAnsM(code, qi, d * 1000, mref, alive);
+      var got = await arWaitAnsM(code, qi, d * 1000, mref, alive); if (AR.hostTok !== tok) throw AR_BATAL;
       var res = {};
       alive.forEach(function (k) {
         var a = got[k], el = a ? a.t - t0 : null, raw = null, ok = false;
@@ -10637,7 +10666,7 @@ async function arHostMulti() {
           '<div class="ar-muted">✅ ' + corr.map(function (k) { return esc(P[k].nama); }).join(', ') + (wrong.length ? '<br>❌ ' + wrong.map(function (k) { var r = res[k].raw; return esc(P[k].nama) + (r == null ? '' : ' (' + esc(q.t === 'isian' ? r : q.o[r]) + ')'); }).join(', ') : '') + '</div>' +
           (q.ex ? '<div style="margin-top:6px">' + esc(q.ex) + '</div>' : '') + '</div>';
       }
-      await arSleep(2000 + Math.min(2600, steps.length * 450));
+      await arSleep(2000 + Math.min(2600, steps.length * 450)); if (AR.hostTok !== tok) throw AR_BATAL;
       if (tim && (teams.merah.hp <= 0 || teams.biru.hp <= 0)) break;
       if (!tim && keys.filter(function (k) { return !P[k].out; }).length <= 1) break;
     }
@@ -10651,7 +10680,7 @@ async function arHostMulti() {
       rank = aliveEnd.concat(outOrder.slice().reverse());
     }
     await mref.update({ status: 'selesai', pemenang: pemenang, rank: rank, p: P });
-    arHadiahBeri(t, tim ? { 1: keys.filter(function (k) { return P[k].team === pemenang; }), 2: [], 3: [] } : { 1: rank.slice(0, 1), 2: rank.slice(1, 2), 3: rank.slice(2, 3) });
+    arHadiahBeri(t, tim ? { 1: keys.filter(function (k) { return P[k].team === pemenang; }), 2: [], 3: [] } : { 1: rank.slice(0, 1), 2: rank.slice(1, 2), 3: rank.slice(2, 3) }, code);
     var sj = cfg.souji || 0, nm = function (k) { return t.peserta[k].u; };
     var peringkat = rank.map(function (k) {
       return { u: nm(k), info: (tim ? arTimNm(P[k].team, cfg) + (P[k].team === pemenang ? ' (menang)' : '') + ' · ' : 'HP ' + P[k].hp + ' · ') + P[k].benar + ' benar' };
@@ -10666,10 +10695,10 @@ async function arHostMulti() {
     call('arenaPoin', state.token, lst).catch(function () {});
     if (SP.length) call('arenaPakaiSenjata', state.token, SP).catch(function () {});
   } catch (e) {
-    alert('Tawuran berhenti: ' + arErr(e));
+    if (e === AR_BATAL) arBatalMatch(mref, mid); else alert('Tawuran berhenti: ' + arErr(e));
   }
-  if (AR.hostRunCode === code) AR.hostRun = false;
-  var gb2 = document.getElementById('arGoM'); if (gb2) { gb2.disabled = false; gb2.textContent = '↻ Main lagi'; }
+  if (AR.hostTok === tok) AR.hostRun = false;
+  var gb2 = AR.code === code && document.getElementById('arGoM'); if (gb2) { gb2.disabled = false; gb2.textContent = '↻ Main lagi'; }
 }
 /* ---------- PROFIL, POIN & HADIAH ---------- */
 function arAvSvg(vb) { return '<svg viewBox="' + vb + '">' + arChar(AR.av, AR_P0, 0) + '</svg>'; }
@@ -12137,7 +12166,7 @@ function kzBotTambah(code, cfg) {
 function kzBotMulai(code) {
   if (KZ.botIv) clearInterval(KZ.botIv);
   KZ.bot = {}; KZ.botSeen = {}; KZ.botT0 = arNow();
-  KZ.botIv = setInterval(function () { if (KZ.code !== code || !KZ.host) { clearInterval(KZ.botIv); KZ.botIv = 0; return; } try { kzBotTick(); } catch (e) { console.warn('bot kuis', e); } }, 700);
+  var iv = KZ.botIv = setInterval(function () { if (KZ.botIv !== iv || KZ.code !== code || !KZ.host) { clearInterval(iv); if (KZ.botIv === iv) KZ.botIv = 0; return; } try { kzBotTick(); } catch (e) { console.warn('bot kuis', e); } }, 700);
 }
 function kzBotTick() {
   var m = KZ.meta; if (!m || !m.cfg || !(+m.cfg.botN > 0 || m.cfg.botAda || (m.cfg.botK && m.cfg.botK.length)) || m.st !== 'main') return;
@@ -14762,9 +14791,9 @@ function arLmGrade(q, a) {
   if (q.t === 'isian') { var s = a.s != null ? String(a.s) : null; return { raw: s, ok: s != null && arCocok(s, q.a) }; }
   var x = typeof a.a === 'number' ? a.a : null; return { raw: x, ok: x != null && q.k.indexOf(x) >= 0 };
 }
-function arLmSimpanAkhir(t, keys, P, ms, rank, pemenang, tim) {
-  var code = AR.code, cfg = t.cfg || {}, sj = cfg.souji || 0, nm = function (k) { return t.peserta[k].u; };
-  arHadiahBeri(t, tim ? { 1: keys.filter(function (k) { return P[k].team === pemenang; }), 2: [], 3: [] } : { 1: rank.slice(0, 1), 2: rank.slice(1, 2), 3: rank.slice(2, 3) });
+function arLmSimpanAkhir(t, keys, P, ms, rank, pemenang, tim, code) {
+  var cfg = t.cfg || {}, sj = cfg.souji || 0, nm = function (k) { return t.peserta[k].u; };
+  arHadiahBeri(t, tim ? { 1: keys.filter(function (k) { return P[k].team === pemenang; }), 2: [], 3: [] } : { 1: rank.slice(0, 1), 2: rank.slice(1, 2), 3: rank.slice(2, 3) }, code);
   var peringkat = rank.map(function (k) { return { u: nm(k), info: (tim ? arTimNm(P[k].team, cfg) + (P[k].team === pemenang ? ' (menang)' : '') + ' · ' : 'HP ' + P[k].hp + ' · ') + P[k].benar + ' benar' }; });
   call('arenaSimpanTurnamen', state.token, { kode: code, nama: t.nama, mode: tim ? 'tawuran-tim-lempar' : 'tawuran-lempar', juara: tim ? arTimNm(pemenang, cfg) : nm(rank[0]), peringkat: peringkat, souji: !tim && sj ? rank.filter(function (k) { return !arIsBot(k); }).slice(-sj).map(nm) : [], peserta: keys.length }).catch(function () {});
   var mr = 'a:' + code + ':m' + Date.now() + ':', lst = keys.map(function (k) { return { u: nm(k), jenis: 'ikut', alasan: 'Ikut tawuran', ref: mr + nm(k) + ':i' }; });
@@ -14779,7 +14808,7 @@ async function arLmHostFfaGiliran() {
   var code = AR.code, t = AR.t, cfg = t.cfg || {}, hadir = t.hadir || {};
   var keys = Object.keys(t.peserta).filter(function (k) { return hadir[k]; });
   if (keys.length < 2) { alert('Minimal 2 peserta harus sudah masuk arena.'); return; }
-  AR.hostRun = true; AR.hostRunCode = AR.code; AR.hostCmd = null; var gb = document.getElementById('arGoM'); if (gb) gb.disabled = true;
+  AR.hostRun = true; AR.hostRunCode = AR.code; var tok = AR.hostTok = {}, mid = Date.now(); AR.hostCmd = null; var gb = document.getElementById('arGoM'); if (gb) gb.disabled = true;
   var n = cfg.n || 15, dur = cfg.dur || 10, H = cfg.hp || 100, TS = firebase.database.ServerValue.TIMESTAMP;
   var mref = AR.db.ref('arena/t/' + code + '/match'), P = {}, ms = {}, outOrder = [];
   keys.forEach(function (k) { P[k] = { nama: t.peserta[k].nama, uid: hadir[k].uid, av: hadir[k].av || null, hp: H, benar: 0, out: false, team: null }; ms[k] = 0; });
@@ -14790,8 +14819,8 @@ async function arLmHostFfaGiliran() {
   var rnd = function (a) { return a[Math.floor(Math.random() * a.length)]; };
   try {
     await AR.db.ref('arena/j/' + code).remove();
-    await mref.set({ id: Date.now(), kind: 'F', game: 'lempar', status: 'mulai', n: n, qi: -1, hpMax: H, p: P, teams: null, itd: D });
-    await arSleep(2600);
+    await mref.set({ id: mid, kind: 'F', game: 'lempar', status: 'mulai', n: n, qi: -1, hpMax: H, p: P, teams: null, itd: D });
+    await arSleep(2600); if (AR.hostTok !== tok) throw AR_BATAL;
     for (var rd = 0; rd < n; rd++) {
       var alive = keys.filter(function (k) { return !P[k].out; }); if (alive.length <= 1) break;
       var th; do { th = keys[rot++ % keys.length]; } while (P[th].out);
@@ -14800,7 +14829,7 @@ async function arLmHostFfaGiliran() {
       var pub = { t: q.t, p: q.p, t0: TS, dur: d }; if (q.t === 'pg') pub.o = q.o;
       await mref.update({ qi: qi, rd: rd, status: 'soal', fase: null, q: pub, lm: { th: th }, kunci: null, kunciTeks: null, jaw: null, sudah: null, ev: null });
       var t0 = (await mref.child('q/t0').once('value')).val();
-      var got = await arWaitAnsM(code, qi, d * 1000, mref, alive);
+      var got = await arWaitAnsM(code, qi, d * 1000, mref, alive); if (AR.hostTok !== tok) throw AR_BATAL;
       if (AR.hostCmd) break;
       var res = {}, hp0 = {}, steps = [], bomb = null;
       alive.forEach(function (k) {
@@ -14846,10 +14875,10 @@ async function arLmHostFfaGiliran() {
     var aliveEnd = keys.filter(function (k) { return !P[k].out; }).sort(function (x, y) { return P[y].hp - P[x].hp || P[y].benar - P[x].benar || ms[x] - ms[y]; });
     var rank = aliveEnd.concat(outOrder.slice().reverse());
     await mref.update({ status: 'selesai', fase: null, pemenang: null, rank: rank, p: P });
-    arLmSimpanAkhir(t, keys, P, ms, rank, null, false);
+    arLmSimpanAkhir(t, keys, P, ms, rank, null, false, code);
     if (SP.length) call('arenaPakaiSenjata', state.token, SP).catch(function () {});
-  } catch (e) { alert('Tawuran berhenti: ' + arErr(e)); }
-  if (AR.hostRunCode === code) AR.hostRun = false;
+  } catch (e) { if (e === AR_BATAL) arBatalMatch(mref, mid); else alert('Tawuran berhenti: ' + arErr(e)); }
+  if (AR.hostTok === tok) AR.hostRun = false;
   var gb2 = document.getElementById('arGoM'); if (gb2) { gb2.disabled = false; gb2.textContent = '↻ Main lagi'; }
 }
 
@@ -14859,7 +14888,7 @@ async function arLmHostTim(ffa) { // ffa = true → battle royale tanpa giliran 
   var keys = Object.keys(t.peserta).filter(function (k) { return hadir[k]; });
   if (keys.length < 2) { alert('Minimal 2 peserta harus sudah masuk arena.'); return; }
   if (!ffa && (!keys.some(function (k) { return tm[k] !== 'biru'; }) || !keys.some(function (k) { return tm[k] === 'biru'; }))) { alert('Kedua tim harus punya anggota yang sudah masuk.'); return; }
-  AR.hostRun = true; AR.hostRunCode = AR.code; AR.lmStop = false; var gb = document.getElementById('arGoM'); if (gb) gb.disabled = true;
+  AR.hostRun = true; AR.hostRunCode = AR.code; var tok = AR.hostTok = {}, mid = Date.now(); AR.lmStop = false; var gb = document.getElementById('arGoM'); if (gb) gb.disabled = true;
   var n = cfg.n || 15, dur = cfg.dur || 10, H = cfg.hp || 100;
   var mref = AR.db.ref('arena/t/' + code + '/match'), jref = AR.db.ref('arena/j/' + code);
   var P = {}, ms = {}, Q = {}, qT = {}, procd = {}, lt = [], outOrder = [], WL = ffa ? 0 : AR_LM_WALL, seq = 0, ended = false, allDoneT = 0, B = AR_BOT[cfg.botLv] || AR_BOT[2];
@@ -14913,7 +14942,7 @@ async function arLmHostTim(ffa) { // ffa = true → battle royale tanpa giliran 
   var cek = function () {
     if (ended) return;
     var hidup = function (s) { return keys.some(function (k) { return P[k].team === s && !P[k].out; }); };
-    if ((ffa ? keys.filter(function (k) { return !P[k].out; }).length <= 1 : !hidup('merah') || !hidup('biru')) || AR.lmStop || AR.hostRunCode !== code) return akhir();
+    if ((ffa ? keys.filter(function (k) { return !P[k].out; }).length <= 1 : !hidup('merah') || !hidup('biru')) || AR.lmStop || AR.hostTok !== tok) return akhir();
     var al = keys.filter(function (k) { return !P[k].out; });
     if (al.every(function (k) { return P[k].i >= n; })) {
       if (!allDoneT) allDoneT = Date.now();
@@ -14944,48 +14973,48 @@ async function arLmHostTim(ffa) { // ffa = true → battle royale tanpa giliran 
   // bot: dijalankan langsung oleh laptop Sensei
   var Bx = function (k) { var pp = t.peserta[k]; return AR_BOT[(pp && pp.lv) || cfg.botLv] || AR_BOT[2]; };
   var botJalan = function (k) {
-    if (!ended && AR.t && AR.t.rasuk && AR.t.rasuk[k]) { arT(function () { botJalan(k); }, 1500); return; } // sedang dirasuki Sensei
+    if (!ended && AR.t && AR.t.rasuk && AR.t.rasuk[k]) { setTimeout(function () { botJalan(k); }, 1500); return; } // sedang dirasuki Sensei
     if (ended || P[k].out || P[k].i >= n) {
       if (!ended && !P[k].out && (P[k].am.n || P[k].am.g)) botLempar(k);
       return;
     }
     var i = P[k].i, q = Q[k][i];
-    arT(function () {
+    setTimeout(function () {
       if (ended || P[k].out || P[k].i !== i || !q) return;
       var ok = Math.random() < Bx(k).acc, a;
       if (q.t === 'isian') a = { s: ok ? String(q.a[0]) : 'xx' };
       else { var wr = []; for (var z = 0; z < q.o.length; z++) if (q.k.indexOf(z) < 0) wr.push(z); a = { a: ok ? q.k[0] : (wr.length ? wr[Math.floor(Math.random() * wr.length)] : 0) }; }
       push({ type: 'a', k: k, i: i, a: a, t: arNow() });
-      arT(function () { botLempar(k); botJalan(k); }, 300);
+      setTimeout(function () { botLempar(k); botJalan(k); }, 300);
     }, (Bx(k).t[0] + Math.random() * (Bx(k).t[1] - Bx(k).t[0])) * dur * 1000);
   };
   var botLempar = function (k) {
     if (ended || P[k].out || !(P[k].am.n || P[k].am.g) || (AR.t && AR.t.rasuk && AR.t.rasuk[k])) return;
-    arT(function () {
+    setTimeout(function () {
       if (ended || P[k].out || !(P[k].am.n || P[k].am.g) || (AR.t && AR.t.rasuk && AR.t.rasuk[k])) return;
       var fs = foes(k); if (!fs.length) return;
       var tg = fs[Math.floor(Math.random() * fs.length)], am = P[k].am.g ? 'g' : 'n';
       push({ type: 't', k: k, c: P[k].tc, s: tg + '|' + arLmBestP(pos[k], pos[tg], w, am, WL, Bx(k).err) });
-      arT(function () { botLempar(k); }, 400);
+      setTimeout(function () { botLempar(k); }, 400);
     }, 700 + Math.random() * 1300);
   };
   try {
     await jref.remove();
     var pq = {}; keys.forEach(function (k) { pq[k] = pubQ(k); });
-    await mref.set({ id: Date.now(), kind: ffa ? 'F' : 'T', rt: 1, game: 'lempar', status: 'mulai', n: n, qi: -1, hpMax: H, p: P, teams: teams, w: w, lt: [], pq: null, dur: dur });
-    await arSleep(2600);
+    await mref.set({ id: mid, kind: ffa ? 'F' : 'T', rt: 1, game: 'lempar', status: 'mulai', n: n, qi: -1, hpMax: H, p: P, teams: teams, w: w, lt: [], pq: null, dur: dur });
+    await arSleep(2600); if (AR.hostTok !== tok) throw AR_BATAL;
     keys.forEach(function (k) { qT[k] = arNow(); });
     await mref.update({ status: 'main', pq: pq });
     jref.on('value', jh);
     iv1 = setInterval(cek, 1000);
     iv2 = setInterval(function () { w = arLmAngin(cfg.angin); mref.update({ w: w }).catch(function () {}); }, 20000);
     keys.forEach(function (k) { if (arIsBot(k)) botJalan(k); });
-    await endP;
+    await endP; if (AR.hostTok !== tok) throw AR_BATAL;
     if (ffa) {
       var aliveE = keys.filter(function (k) { return !P[k].out; }).sort(function (x, y) { return P[y].hp - P[x].hp || P[y].benar - P[x].benar || ms[x] - ms[y]; });
       var rankF = aliveE.concat(outOrder.slice().reverse());
       await mref.update({ status: 'selesai', pemenang: null, rank: rankF, p: P, pq: null });
-      arLmSimpanAkhir(t, keys, P, ms, rankF, null, false);
+      arLmSimpanAkhir(t, keys, P, ms, rankF, null, false, code);
     } else {
     var hidupM = keys.some(function (k) { return P[k].team === 'merah' && !P[k].out; }), hidupB = keys.some(function (k) { return P[k].team === 'biru' && !P[k].out; });
     sumTeams();
@@ -14993,11 +15022,11 @@ async function arLmHostTim(ffa) { // ffa = true → battle royale tanpa giliran 
     var pemenang = hidupM !== hidupB ? (hidupM ? 'merah' : 'biru') : teams.merah.hp !== teams.biru.hp ? (teams.merah.hp > teams.biru.hp ? 'merah' : 'biru') : (bn.merah >= bn.biru ? 'merah' : 'biru');
     var rank = keys.slice().sort(function (a, b) { return (P[a].team === pemenang ? 0 : 1) - (P[b].team === pemenang ? 0 : 1) || P[b].benar - P[a].benar || ms[a] - ms[b]; });
     await mref.update({ status: 'selesai', pemenang: pemenang, rank: rank, p: P, teams: teams, pq: null });
-    arLmSimpanAkhir(t, keys, P, ms, rank, pemenang, true);
+    arLmSimpanAkhir(t, keys, P, ms, rank, pemenang, true, code);
     }
-  } catch (e) { akhir(); alert('Tawuran berhenti: ' + arErr(e)); }
-  if (AR.hostRunCode === code) AR.hostRun = false; AR.lmStop = false;
-  var gb2 = document.getElementById('arGoM'); if (gb2) { gb2.disabled = false; gb2.textContent = '↻ Main lagi'; }
+  } catch (e) { akhir(); if (e === AR_BATAL) arBatalMatch(mref, mid); else alert('Tawuran berhenti: ' + arErr(e)); }
+  if (AR.hostTok === tok) { AR.hostRun = false; AR.lmStop = false; }
+  var gb2 = AR.code === code && document.getElementById('arGoM'); if (gb2) { gb2.disabled = false; gb2.textContent = '↻ Main lagi'; }
 }
 
 /* ---------- tampilan tawuran lempar (semua layar) ---------- */
