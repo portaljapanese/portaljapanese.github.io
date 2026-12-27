@@ -388,20 +388,40 @@
   td.num { text-align: right; font-weight: 700; }
   td.warn { color: var(--bad); }
   .rk-tg { background: var(--coral-soft); color: var(--coral-text); border-radius: 6px; padding: 1px 6px; font-size: .72rem; font-weight: 800; }
-  .rk-lat td { white-space: normal; vertical-align: top; } .rk-n { font-size: 1.1rem; } .rk-w { font-size: .8rem; }
-  .rk-tabs { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .rk-tabs { display: flex; gap: 4px; margin: 0 0 12px; padding: 4px; background: var(--surface-3); border-radius: 999px; overflow-x: auto; scrollbar-width: none; }
+  .rk-tabs::-webkit-scrollbar { display: none; }
+  .rk-tabs .chipbtn { flex: 1 0 auto; border: 0; background: none; padding: 8px 14px; color: var(--muted); font-weight: 700; white-space: nowrap; }
+  .rk-tabs .chipbtn.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+  .rk-fil { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 14px; }
+  .rk-fil input, .rk-fil select { width: 100%; min-width: 0; margin: 0; padding: 9px 12px; font-size: .92rem; text-overflow: ellipsis; }
+  .rk-fil .lebar { grid-column: 1 / -1; }
+  .rkl { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .rkl li { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; padding: 12px 16px; }
+  .rkl li + li { border-top: 1px solid var(--border); }
+  .rkl-nm b, .rkl-nm span { display: block; overflow-wrap: anywhere; }
+  .rkl-nm span, .rkl-meta, .rkl-nl span { color: var(--muted); font-size: .8rem; }
+  .rkl-jd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; line-height: 1.5; }
+  .rkl-jd > span:not(.rk-jn):not(.rk-tg) { min-width: 0; overflow-wrap: anywhere; }
+  .rkl-meta { display: flex; flex-wrap: wrap; gap: 0 12px; margin-top: 2px; }
+  .rkl-meta em { font-style: normal; font-weight: 700; color: var(--bad); }
+  .rkl-nl { text-align: right; min-width: 56px; font-variant-numeric: tabular-nums; }
+  .rkl-nl b { display: block; font-size: 1.35rem; line-height: 1.15; }
+  .rkl-cak { min-width: 0; } .rkl-cak summary { cursor: pointer; list-style: none; } .rkl-cak summary::-webkit-details-marker { display: none; }
+  .rkl-cak summary b { color: var(--accent-text); white-space: nowrap; } .rkl-cak[open] summary b { display: none; }
+  .rkl.aktif { border-color: var(--ok); margin-bottom: 16px; }
+  .rkl-h { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: .95rem; }
+  .rkl-h i { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); }
+  .rkl-lagi { text-align: center; margin: 14px 0; }
+  @media (max-width: 640px) {
+    .rk-tabs .chipbtn { padding: 8px 11px; font-size: .84rem; }
+    .rk-fil { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .rkl li { grid-template-columns: minmax(0, 1fr) auto; padding: 12px 14px; }
+    .rkl-nm { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+    .rkl-isi { grid-column: 1; grid-row: 2; } .rkl-nl { grid-column: 2; grid-row: 1 / span 2; }
+  }
   /* label jenis kuis (N3 · Grammar dll) & aktivitas flashcard */
   .rk-jn { display: inline-block; background: var(--accent-soft); color: var(--accent-text); border-radius: 6px; padding: 1px 8px; font-size: .74rem; font-weight: 800; white-space: nowrap; }
   .rk-jn.sim { background: var(--coral-soft); color: var(--coral-text); }
-  .fc-now { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--ok); border-radius: var(--radius); padding: 10px 14px; margin: 0 0 12px; }
-  .fc-now h3 { margin: 0 0 6px; font-size: .95rem; }
-  .fc-now ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-  .fc-now li { font-size: .9rem; }
-  .fc-st { display: inline-block; border-radius: 999px; padding: 1px 10px; font-size: .74rem; font-weight: 800; white-space: nowrap; }
-  .fc-st.aktif { background: var(--ok-soft); color: var(--ok); }
-  .fc-st.selesai { background: var(--surface-3); color: var(--text); }
-  .fc-st.berhenti { background: var(--warn-soft); color: var(--text); }
-  .fc-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: space-between; margin-bottom: 8px; }
 
   /* ---------- media ---------- */
   .q-img { margin: 12px 0; text-align: center; }
@@ -3611,10 +3631,17 @@
     (items || []).forEach(function (it) {
       var L = it.L; if (!L) return;
       var j = ((L.lv && L.lv !== 'Lainnya') ? L.lv + ' ' : '') + (L.cat || '') + ' ' + String(L.judul || '').split(':')[0].trim();
-      j = j.trim(); if (j && c.indexOf(j) === -1) c.push(j);
+      j = j.replace(/\s+/g, ' ').trim(); if (j && c.indexOf(j) === -1) c.push(j);
     });
+    c.sort(function (a, b) { return a.localeCompare(b, 'ja', { numeric: true }); });   // urutan tetap: kartu diacak tidak mengubah cakupan
     return c.slice(0, 8).join('; ') + (c.length > 8 ? ' (+' + (c.length - 8) + ' lainnya)' : '');
   }
+  function fcCakupanPilih(jenis) {   // jenis: huruf tipe kartu yang dipakai, mis. 'K' atau 'KVG'
+    return fcCakupan(state.lat.lessons.filter(function (L) {
+      return L.items.some(function (it) { return jenis.indexOf(it.type) !== -1 && isSel(L.id, it.key); });
+    }).map(function (L) { return { L: L }; }));
+  }
+  function fcJenisAktif() { var l = state.lat; return (l.incK ? 'K' : '') + (l.incV ? 'V' : '') + (l.incG ? 'G' : ''); }
   function fcLogSend(selesai) {
     var lg = FCLOG; if (!lg || !state.token) return;
     call('catatFlashcard', state.token, { sesi: lg.sesi, mode: lg.mode, cakupan: lg.cakupan, total: lg.total,
@@ -5675,7 +5702,7 @@
     if (!items.length) { safeAlert('Pilih dulu kanji, kata, atau pola grammar yang ingin dilatih.'); return; }
     var nG = items.filter(function (i) { return i.type === 'G'; }).length;
     var title = nG === items.length ? 'Tes grammar' : nG ? 'Tes kanji, kata & grammar' : 'Tes kanji & kata';
-    startTesWith(items, title, null);
+    var cak = fcCakupanPilih(fcJenisAktif()); startTesWith(items, title, { cakupan: cak, logCakupan: cak });
   }
 
   // soal kosakata cadangan: arti -> kata, atau kata -> arti; pengecoh dari kata lain di lesson yang sama
@@ -5708,12 +5735,7 @@
     items.filter(function (i) { return i.type === 'K'; }).forEach(function (it, i) { var q = kanjiQuestion(it, types[i % 3]); if (q) kq.push(q); });
     var vItems = items.filter(function (i) { return i.type === 'V'; });
     var gItems = items.filter(function (i) { return i.type === 'G'; });
-    var cak = []; items.forEach(function (it) {
-      var j = it.L && it.L.judul && it.L.judul.split(':')[0].trim();
-      if (j && it.type === 'G') j = 'Grammar ' + j;
-      if (j && cak.indexOf(j) === -1) cak.push(j);
-    });
-    var meta = { cakupan: cak.slice(0, 6).join('; ') + (cak.length > 6 ? ' (+' + (cak.length - 6) + ' lainnya)' : ''), logCakupan: fcCakupan(items) };
+    var cak = fcCakupan(items), meta = { cakupan: cak, logCakupan: cak };
     if (extra) for (var ek in extra) meta[ek] = extra[ek];
     if (!vItems.length && !gItems.length) { var q0 = shuffleArr(kq); if (meta.onSoal) meta.onSoal(q0); runPractice(q0, title, meta); return; }
     loading('Menyiapkan soal latihan…');
@@ -5851,7 +5873,7 @@
       '<div class="solo-meta"><span id="fcLeft"></span><span id="fcDone"></span></div><div id="fcArea"></div>';
     document.getElementById('back').addEventListener('click', function () { showDashboard('latihan'); });
     // catat ke log flashcard: guru bisa melihat kartu apa yang sedang / sudah dipakai murid
-    var lg = fcLogStart('Flashcard', fcCakupan(deckF), total, 'fcArea');
+    var lg = fcLogStart('Flashcard', fcCakupanPilih(fcJenisAktif()), total, 'fcArea');
     function show() {
       document.getElementById('fcLeft').textContent = 'Sisa ' + deckF.length + ' kartu';
       document.getElementById('fcDone').textContent = hafalNow ? 'Hafal hari ini: ' + hafalNow : '';
@@ -6061,7 +6083,7 @@
     if (!ctx || !ctx.items) {
       var all = tulisItems();
       if (!all.length) { safeAlert('Pilih dulu kanji yang ingin dilatih menulis (centang di daftar kanji).'); return; }
-      ctx = { items: all, maks: state.lat.n, levels: ['jiplak', 'petunjuk', 'ujian'], kembali: function () { showDashboard('latihan'); }, labelKembali: '← Kembali ke Flashcard' };
+      ctx = { items: all, cakupan: fcCakupanPilih('K'), maks: state.lat.n, levels: ['jiplak', 'petunjuk', 'ujian'], kembali: function () { showDashboard('latihan'); }, labelKembali: '← Kembali ke Flashcard' };
     }
     var levels = ctx.levels || ['jiplak', 'petunjuk', 'ujian'];
     if (levels.indexOf(tulisLevel) === -1) tulisLevel = levels[0];
@@ -6088,12 +6110,11 @@
   function runTulis(items, lvKey, ctx) {
     var LV = TULIS_LEVEL[lvKey], i = 0, lulus = 0, hasil = [];
     var HR = ctx.kana ? 'huruf' : 'kanji', title = 'Latihan tulis ' + HR + ' (' + LV.nama + ')';
-    var cak = []; items.forEach(function (it) { var j = it.L && it.L.judul && it.L.judul.split(':')[0].trim(); if (j && cak.indexOf(j) === -1) cak.push(j); });
-    var info = { cakupan: cak.slice(0, 6).join('; ') + (cak.length > 6 ? ' (+' + (cak.length - 6) + ' lainnya)' : '') };
+    var info = { cakupan: ctx.cakupan || fcCakupan(items) };
     app.innerHTML = '<button class="back" type="button" id="back">' + esc(ctx.labelKembali) + '</button><h1>' + esc(title) + '</h1>' +
       '<div class="progress" aria-hidden="true"><i id="bar"></i></div><div class="solo-meta"><span id="pos"></span><span id="sc"></span></div><div class="solo" id="solo"></div>';
     document.getElementById('back').addEventListener('click', ctx.kembali);
-    var lg = fcLogStart(title, fcCakupan(items), items.length, 'solo');
+    var lg = fcLogStart(title, info.cakupan, items.length, 'solo');
     items.slice(0, 3).forEach(function (it) { loadStrokes(it.c.k).catch(function () {}); });
     function meta() {
       document.getElementById('bar').style.width = Math.round(i / items.length * 100) + '%';
@@ -7046,6 +7067,7 @@ function deckReopen(m) {
   // Label jenis kuis dari kategori sheet Kuis, mis. "N3 | Kuis Grammar" → "N3 · Grammar"
   function jenisKuis(r) {
     if (/^JLPT-/i.test(r.kuis_id)) return 'Simulasi JLPT';
+    if (/^KA-/.test(r.kuis_id)) return 'Kuis Arena';
     var c = catOf(r.kuis_id, r.judul_kuis, '', r.kategori || '');
     var cat = String(c[1] || '').replace(/^Kuis\s+/i, '').trim();
     if (/^per pertemuan$/i.test(cat)) cat = 'Per pertemuan';
@@ -7053,133 +7075,187 @@ function deckReopen(m) {
     return c[0] && c[0] !== 'Lainnya' ? c[0] + ' · ' + cat : cat;
   }
   function jenisBadge(j) { return '<span class="rk-jn' + (j === 'Simulasi JLPT' ? ' sim' : '') + '">' + esc(j) + '</span>'; }
+  /* Rekap: daftar baris (nilai selalu terlihat), dipakai Nilai kuis, Tes Flashcard, dan Aktivitas Flashcard */
+  function rkF(k) { state.rkF = state.rkF || {}; return state.rkF[k] = state.rkF[k] || { kelas: '', cari: '', jenis: '', kuis: '', mode: 'all' }; }
+  function rkMulai(k) {   // tiap buka tab dapat nomor baru: jawaban server yang telat dari tab lain dibuang
+    var no = state.rkNo = (state.rkNo || 0) + 1, p = document.getElementById('panel');
+    if (state.fcTimer) { clearTimeout(state.fcTimer); state.fcTimer = null; }
+    p.innerHTML = rekapTabs(k) + '<div class="loading">Memuat…</div>'; bindRekapTabs();
+    return { p: p, basi: function () { return no !== state.rkNo || !document.body.contains(p) || currentTab !== 'rekap'; } };
+  }
+  function rkGagal(p, k, e, ulang) {
+    p.innerHTML = rekapTabs(k) + '<p class="error">' + esc(e.message) + '</p><button type="button" class="chipbtn" id="rkUlang">Coba lagi</button>';
+    bindRekapTabs(); document.getElementById('rkUlang').addEventListener('click', ulang);
+  }
+  function rkSort(a, b) { return String(a).localeCompare(String(b), 'ja', { numeric: true }); }
+  function rkOpsi(list, awal, pilih) {
+    return '<option value="">' + awal + '</option>' + list.map(function (v) { return '<option value="' + esc(v) + '"' + (v === pilih ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('');
+  }
+  function rkWaktu(w) {
+    var m = String(w || '').match(/^(\d{4})-(\d\d)-(\d\d)(?: (\d\d:\d\d))?/); if (!m) return String(w || '');
+    return Number(m[3]) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'][m[2] - 1] +
+      (Number(m[1]) !== new Date().getFullYear() ? ' ' + m[1] : '') + (m[4] ? ' · ' + m[4] : '');
+  }
+  function rkCakupan(c) {   // cakupan panjang: 2 pertama, sisanya bisa dibuka
+    var s = String(c || '').trim(), x = s.match(/\s*\(\+(\d+) lainnya\)$/), sisa = x ? Number(x[1]) : 0;
+    if (x) s = s.slice(0, s.length - x[0].length);
+    var a = s.split(/\s*[;,]\s+/).filter(Boolean).sort(rkSort), n = a.length + sisa;
+    if (!a.length) return '–';
+    if (a.length <= 2 && !sisa) return '<span lang="ja">' + esc(a.join(', ')) + '</span>';
+    return '<details class="rkl-cak"><summary><span lang="ja">' + esc(a.slice(0, 2).join(', ')) + '</span>' + (n > 2 ? ' <b>+' + (n - 2) + '</b>' : '') + '</summary>' +
+      '<span lang="ja">' + a.slice(2).map(esc).join('<br>') + '</span>' + (sisa ? (a.length > 2 ? '<br>' : '') + '+' + sisa + ' lainnya' : '') + '</details>';
+  }
+  // o: { nama, kelas, isi, meta[], angka, sub }
+  function rkBaris(o) {
+    return '<li><div class="rkl-nm"><b>' + esc(o.nama) + '</b><span>' + esc(o.kelas) + '</span></div><div class="rkl-isi">' + o.isi +
+      '<div class="rkl-meta">' + o.meta.filter(Boolean).map(function (m) { return '<span>' + m + '</span>'; }).join('') + '</div></div>' +
+      '<div class="rkl-nl"><b>' + o.angka + '</b><span>' + o.sub + '</span></div></li>';
+  }
+  function rkDaftar(el, rows, baris, kosong) {
+    var n = 100;
+    (function gambar() {
+      if (!rows.length) { el.innerHTML = '<p class="empty">' + kosong + '</p>'; return; }
+      el.innerHTML = '<ul class="rkl">' + rows.slice(0, n).map(baris).join('') + '</ul>' + (rows.length > n ? '<div class="rkl-lagi"><button type="button" class="chipbtn">Tampilkan lagi (' + (rows.length - n) + ')</button></div>' : '');
+      var b = el.querySelector('.rkl-lagi button'); if (b) b.addEventListener('click', function () { n += 200; gambar(); });
+    })();
+  }
+  function rkSaring(rows, f) {
+    var q = f.cari.trim().toLowerCase();
+    return rows.filter(function (r) { return (!f.kelas || r.kelas === f.kelas) && (!q || r.nama.toLowerCase().indexOf(q) !== -1 || r.username.toLowerCase().indexOf(q) !== -1); });
+  }
+  function rkIsiFilter(f, ids, gambar) {   // ids: { kunci filter: id elemen }
+    Object.keys(ids).forEach(function (k) {
+      var el = document.getElementById(ids[k]);
+      el.addEventListener(k === 'cari' ? 'input' : 'change', function () { f[k] = el.value; gambar(k); });
+    });
+  }
   function renderRekapLatihan() {
-    var p = document.getElementById('panel');
-    p.innerHTML = rekapTabs('latihan') + '<div class="loading">Memuat hasil latihan…</div>'; bindRekapTabs();
+    var R = rkMulai('latihan'), p = R.p, f = rkF('latihan');
     call('getRekapLatihan', state.token).then(function (rows) {
-      var kelas = unique(rows.map(function (r) { return r.kelas; }));
-      p.innerHTML = rekapTabs('latihan') + '<div class="filters"><select id="lKelas" aria-label="Filter kelas"><option value="">Semua kelas</option>' + kelas.map(opt).join('') + '</select>' +
-        '<input type="search" id="lCari" placeholder="Cari nama murid…" aria-label="Cari nama"></div><div id="ltbl"></div>' +
-        '<p class="sub" style="margin-top:12px">Hasil tes dari tab Flashcard. Data lengkap di sheet "Latihan".</p>';
+      if (R.basi()) return;
+      p.innerHTML = rekapTabs('latihan') + '<div class="rk-fil"><input type="search" id="lCari" placeholder="Cari nama" aria-label="Cari nama" value="' + esc(f.cari) + '">' +
+        '<select id="lKelas" aria-label="Kelas">' + rkOpsi(unique(rows.map(function (r) { return r.kelas; })), 'Semua kelas', f.kelas) + '</select></div><div id="ltbl"></div>';
       bindRekapTabs();
+      f.kelas = document.getElementById('lKelas').value;
       function draw() {
-        var fk = document.getElementById('lKelas').value, q = document.getElementById('lCari').value.trim().toLowerCase();
-        var rs = rows.filter(function (r) { return (!fk || r.kelas === fk) && (!q || r.nama.toLowerCase().indexOf(q) !== -1); });
-        var t = document.getElementById('ltbl');
-        if (!rs.length) { t.innerHTML = '<p class="empty">Belum ada hasil latihan.</p>'; return; }
-        t.innerHTML = '<div class="table-wrap"><table class="rk-lat"><thead><tr><th>Murid</th><th>Cakupan</th><th>Nilai</th><th>Waktu</th></tr></thead><tbody>' +
-          rs.map(function (r) {
-            return '<tr><td><b>' + esc(r.nama) + '</b><br><span class="muted">' + esc(r.kelas) + '</span></td>' +
-              '<td lang="ja">' + (r.tugas ? '<span class="rk-tg">Tugas</span> ' : (r.jenis ? jenisBadge(r.jenis) + ' ' : '')) + esc(r.cakupan) + '</td>' +
-              '<td class="num"><b class="rk-n">' + r.nilai + '</b><br><span class="muted">' + r.benar + '/' + r.jumlah_soal + ' · ke-' + (r.percobaan_ke || 1) + '</span></td>' +
-              '<td class="rk-w">' + esc(r.waktu) + '</td></tr>';
-          }).join('') + '</tbody></table></div>';
+        rkDaftar(document.getElementById('ltbl'), rkSaring(rows, f), function (r) {
+          return rkBaris({ nama: r.nama, kelas: r.kelas, isi: '<div class="rkl-jd">' + (r.tugas ? '<span class="rk-tg">Tugas</span>' : r.jenis ? jenisBadge(r.jenis) : '') + (r.tugas ? '<span>' + esc(r.cakupan) + '</span>' : rkCakupan(r.cakupan)) + '</div>',
+            meta: [esc(rkWaktu(r.waktu)), 'ke-' + (r.percobaan_ke || 1)], angka: r.nilai, sub: r.benar + '/' + r.jumlah_soal });
+        }, 'Belum ada hasil.');
       }
-      document.getElementById('lKelas').addEventListener('change', draw);
-      document.getElementById('lCari').addEventListener('input', draw);
+      rkIsiFilter(f, { cari: 'lCari', kelas: 'lKelas' }, draw);
       draw();
-    }).catch(function (e) { p.innerHTML = rekapTabs('latihan') + '<p class="error">' + esc(e.message) + '</p>'; bindRekapTabs(); });
+    }).catch(function (e) { if (!R.basi()) rkGagal(p, 'latihan', e, renderRekapLatihan); });
   }
 
   /* Aktivitas Flashcard: siapa yang sedang / sudah memakai flashcard & tes, kapan, dan cakupannya */
   function renderRekapFc() {
-    var p = document.getElementById('panel');
-    if (state.fcTimer) { clearTimeout(state.fcTimer); state.fcTimer = null; }
-    if (!document.getElementById('fcNow')) { p.innerHTML = rekapTabs('fc') + '<div class="loading">Memuat aktivitas flashcard…</div>'; bindRekapTabs(); }
-    call('getAktivitasFlashcard', state.token).then(function (rows) {
-      var f = state.fcFilter = state.fcFilter || { kelas: '', cari: '', mode: 'all' };
-      var kelas = unique(rows.map(function (r) { return r.kelas; }));
-      p.innerHTML = rekapTabs('fc') +
-        '<div class="fc-bar"><div class="filters" style="margin:0"><select id="fKelas2" aria-label="Filter kelas"><option value="">Semua kelas</option>' + kelas.map(function (k) { return '<option' + (k === f.kelas ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('') + '</select>' +
-        '<input type="search" id="fCari2" placeholder="Cari nama murid…" aria-label="Cari nama" value="' + esc(f.cari) + '">' +
-        '<select id="fMode2" aria-label="Tampilan"><option value="all"' + (f.mode === 'all' ? ' selected' : '') + '>Semua sesi</option><option value="last"' + (f.mode === 'last' ? ' selected' : '') + '>Terakhir per murid</option></select></div>' +
-        '<button type="button" class="chipbtn" id="fcRefresh">↻ Muat ulang</button></div>' +
-        '<div id="fcNow"></div><div id="ftbl"></div>' +
-        '<p class="sub" style="margin-top:12px">Diperbarui otomatis tiap menit. 🟢 = sedang dibuka sekarang. Data lengkap di sheet "LogFlashcard".</p>';
+    var R = rkMulai('fc'), p = R.p, f = rkF('fc'), rows = [], siap = false;
+    function hasil(r) { return /^Flashcard/i.test(r.mode) ? r.hafal + ' hafal' : r.hafal + ' benar'; }
+    function lama(r) { return r.durasi >= 1 ? Math.round(r.durasi) + ' menit' : '< 1 menit'; }
+    function isi(r) { return '<div class="rkl-jd">' + jenisBadge(r.mode) + rkCakupan(r.cakupan) + '</div>'; }
+    function draw() {
+      var rs = rkSaring(rows, f), aktif = rs.filter(function (r) { return r.status === 'aktif'; });
+      document.getElementById('fcNow').innerHTML = aktif.length ? '<h3 class="rkl-h"><i></i>Sedang dibuka (' + aktif.length + ')</h3><ul class="rkl aktif">' + aktif.map(function (r) {
+        return rkBaris({ nama: r.nama, kelas: r.kelas, isi: isi(r), meta: ['sejak ' + esc(String(r.mulai).slice(11)), hasil(r)], angka: r.kartu, sub: 'dari ' + r.total });
+      }).join('') + '</ul>' : '';
+      rs = rs.filter(function (r) { return r.status !== 'aktif'; });
+      if (f.mode === 'last') { var seen = {}; rs = rs.filter(function (r) { var k = r.username.toLowerCase(); if (seen[k]) return false; seen[k] = 1; return true; }); }
+      rkDaftar(document.getElementById('ftbl'), rs, function (r) {
+        return rkBaris({ nama: r.nama, kelas: r.kelas, isi: isi(r), meta: [esc(rkWaktu(r.mulai)), lama(r), hasil(r), r.status === 'selesai' ? '' : 'berhenti'], angka: r.kartu, sub: 'dari ' + r.total });
+      }, aktif.length ? 'Belum ada sesi lain.' : 'Belum ada aktivitas.');
+    }
+    function kerangka() {
+      p.innerHTML = rekapTabs('fc') + '<div class="rk-fil"><input type="search" id="fCari2" placeholder="Cari nama" aria-label="Cari nama" value="' + esc(f.cari) + '">' +
+        '<select id="fKelas2" aria-label="Kelas"></select>' +
+        '<select id="fMode2" aria-label="Tampilan"><option value="all">Semua sesi</option><option value="last">Terakhir per murid</option></select>' +
+        '<button type="button" class="chipbtn" id="fcRefresh">↻ Muat ulang</button></div><p class="error" id="fcErr" role="alert" hidden></p><div id="fcNow"></div><div id="ftbl"></div>';
       bindRekapTabs();
-      function progres(r) {
-        var fc = /^Flashcard/i.test(r.mode);
-        return r.kartu + '/' + r.total + (fc ? ' kartu · ' + r.hafal + ' hafal' : ' soal · ' + r.hafal + ' benar');
-      }
-      function lama(r) { return r.durasi >= 1 ? Math.round(r.durasi) + ' mnt' : '< 1 mnt'; }
-      function draw() {
-        f.kelas = document.getElementById('fKelas2').value; f.cari = document.getElementById('fCari2').value.trim(); f.mode = document.getElementById('fMode2').value;
-        var q = f.cari.toLowerCase();
-        var rs = rows.filter(function (r) { return (!f.kelas || r.kelas === f.kelas) && (!q || r.nama.toLowerCase().indexOf(q) !== -1); });
-        var aktif = rs.filter(function (r) { return r.status === 'aktif'; });
-        document.getElementById('fcNow').innerHTML = '<div class="fc-now"><h3>🟢 Sedang dipakai sekarang (' + aktif.length + ')</h3>' +
-          (aktif.length ? '<ul>' + aktif.map(function (r) {
-            return '<li><b>' + esc(r.nama) + '</b> <span class="muted">(' + esc(r.kelas) + ')</span> — ' + esc(r.mode) + ' · <span lang="ja">' + esc(r.cakupan || '–') + '</span> · ' + progres(r) + ' · sejak ' + esc(String(r.mulai).slice(11)) + '</li>';
-          }).join('') + '</ul>' : '<p class="muted" style="margin:0">Tidak ada murid yang sedang membuka flashcard.</p>') + '</div>';
-        if (f.mode === 'last') { var seen = {}; rs = rs.filter(function (r) { var k = r.username.toLowerCase(); if (seen[k]) return false; seen[k] = 1; return true; }); }
-        var t = document.getElementById('ftbl');
-        if (!rs.length) { t.innerHTML = '<p class="empty">Belum ada aktivitas flashcard.</p>'; return; }
-        t.innerHTML = '<div class="table-wrap"><table class="rk-lat"><thead><tr><th>Murid</th><th>Jenis</th><th>Cakupan</th><th>Progres</th><th>Mulai</th><th>Lama</th><th>Status</th></tr></thead><tbody>' +
-          rs.map(function (r) {
-            var st = r.status === 'aktif' ? '🟢 Sedang dibuka' : r.status === 'selesai' ? 'Selesai' : 'Berhenti';
-            return '<tr><td><b>' + esc(r.nama) + '</b><br><span class="muted">' + esc(r.kelas) + '</span></td>' +
-              '<td>' + jenisBadge(r.mode) + '</td><td lang="ja">' + esc(r.cakupan || '–') + '</td>' +
-              '<td>' + progres(r) + '</td><td class="rk-w">' + esc(r.mulai) + '</td><td>' + lama(r) + '</td>' +
-              '<td><span class="fc-st ' + r.status + '">' + st + '</span></td></tr>';
-          }).join('') + '</tbody></table></div>';
-      }
-      ['fKelas2', 'fMode2'].forEach(function (id) { document.getElementById(id).addEventListener('change', draw); });
-      document.getElementById('fCari2').addEventListener('input', draw);
-      document.getElementById('fcRefresh').addEventListener('click', renderRekapFc);
-      draw();
-      // muat ulang otomatis selama tab ini masih terbuka
-      state.fcTimer = setTimeout(function () { if (document.getElementById('fcNow') && state.rekapMode === 'fc') renderRekapFc(); }, 60000);
-    }).catch(function (e) { p.innerHTML = rekapTabs('fc') + '<p class="error">' + esc(e.message) + '</p>'; bindRekapTabs(); });
+      document.getElementById('fMode2').value = f.mode;
+      rkIsiFilter(f, { cari: 'fCari2', kelas: 'fKelas2', mode: 'fMode2' }, draw);
+      document.getElementById('fcRefresh').addEventListener('click', muat);
+      siap = true;
+    }
+    // muat ulang hanya mengganti daftar: kotak cari & pilihan tidak disentuh
+    function muat() {
+      if (state.fcTimer) { clearTimeout(state.fcTimer); state.fcTimer = null; }
+      var b = document.getElementById('fcRefresh'); if (b) b.disabled = true;
+      call('getAktivitasFlashcard', state.token).then(function (r) {
+        if (R.basi()) return;
+        rows = r; if (!siap) kerangka();
+        var s = document.getElementById('fKelas2'); s.innerHTML = rkOpsi(unique(rows.map(function (x) { return x.kelas; })), 'Semua kelas', f.kelas); f.kelas = s.value;
+        document.getElementById('fcErr').hidden = true; draw();
+      }).catch(function (e) {
+        if (R.basi()) return;
+        if (!siap) { rkGagal(p, 'fc', e, renderRekapFc); return; }
+        var x = document.getElementById('fcErr'); x.textContent = e.message; x.hidden = false;
+      }).then(function () {
+        if (R.basi()) return;
+        var b2 = document.getElementById('fcRefresh'); if (b2) b2.disabled = false;
+        if (siap) state.fcTimer = setTimeout(function () { if (!R.basi()) muat(); }, 60000);
+      });
+    }
+    muat();
   }
   function renderRekap() {
-    if (state.rekapMode === 'akun') { renderAkunBaru(); return; }
+    if (state.rekapMode === 'akun') { rkMulai('akun'); renderAkunBaru(); return; }
     if (state.rekapMode === 'latihan') { renderRekapLatihan(); return; }
     if (state.rekapMode === 'fc') { renderRekapFc(); return; }
-    var p = document.getElementById('panel');
-    p.innerHTML = '<div class="loading">Memuat nilai…</div>';
+    var R = rkMulai('kuis'), p = R.p, f = rkF('kuis');
     call('getRekap', state.token).then(function (rows) {
-      rows.forEach(function (r) { r.jenis = jenisKuis(r); });
+      if (R.basi()) return;
+      // judul kuis bisa pernah diganti: yang dipakai judul terbaru. Kode Kuis Arena bisa terpakai ulang, jadi judulnya ikut jadi kunci.
+      var judul = {};
+      rows.forEach(function (r) {
+        r.jenis = jenisKuis(r); r.kk = /^KA-/.test(r.kuis_id) ? r.kuis_id + '|' + r.judul_kuis : r.kuis_id;
+        if (!(r.kk in judul)) judul[r.kk] = r.judul_kuis;
+        r.jd = judul[r.kk];
+      });
       state.rekap = rows;
-      var kelas = unique(rows.map(function (r) { return r.kelas; }));
-      var kuis = unique(rows.map(function (r) { return r.judul_kuis; }));
-      var jenis = unique(rows.map(function (r) { return r.jenis; }));
-      p.innerHTML = rekapTabs('kuis') + '<div class="filters">' +
-        '<select id="fKelas" aria-label="Filter kelas"><option value="">Semua kelas</option>' + kelas.map(opt).join('') + '</select>' +
-        '<select id="fJenis" aria-label="Filter jenis"><option value="">Semua jenis</option>' + jenis.map(opt).join('') + '</select>' +
-        '<select id="fKuis" aria-label="Filter kuis"><option value="">Semua kuis</option>' + kuis.map(opt).join('') + '</select>' +
-        '<select id="fMode" aria-label="Tampilan"><option value="all" selected>Semua percobaan</option><option value="best">Nilai terbaik per murid</option></select>' +
-        '</div><div id="tbl"></div><p class="sub" style="margin-top:12px">Data lengkap di sheet "Nilai".</p>';
+      p.innerHTML = rekapTabs('kuis') + '<div class="rk-fil"><input type="search" id="fCari" placeholder="Cari nama" aria-label="Cari nama" value="' + esc(f.cari) + '">' +
+        '<select id="fKelas" aria-label="Kelas">' + rkOpsi(unique(rows.map(function (r) { return r.kelas; })), 'Semua kelas', f.kelas) + '</select>' +
+        '<select id="fJenis" aria-label="Jenis">' + rkOpsi(unique(rows.map(function (r) { return r.jenis; })), 'Semua jenis', f.jenis) + '</select>' +
+        '<select id="fMode" aria-label="Tampilan"><option value="all">Semua percobaan</option><option value="best">Nilai terbaik</option></select>' +
+        '<select id="fKuis" class="lebar" aria-label="Kuis"></select></div><div id="tbl"></div>';
       bindRekapTabs();
-      ['fKelas', 'fJenis', 'fKuis', 'fMode'].forEach(function (id) { document.getElementById(id).addEventListener('change', drawRekap); });
-      drawRekap();
-    }).catch(function (e) { p.innerHTML = '<p class="error">' + esc(e.message) + '</p>'; });
+      f.kelas = document.getElementById('fKelas').value; f.jenis = document.getElementById('fJenis').value;
+      document.getElementById('fMode').value = f.mode;
+      rkIsiFilter(f, { cari: 'fCari', kelas: 'fKelas', jenis: 'fJenis', mode: 'fMode', kuis: 'fKuis' }, function (k) { if (k === 'kelas' || k === 'jenis') rkPilihKuis(); drawRekap(); });
+      rkPilihKuis(); drawRekap();
+    }).catch(function (e) { if (!R.basi()) rkGagal(p, 'kuis', e, renderRekap); });
   }
   function unique(a) { return a.filter(function (v, i) { return v && a.indexOf(v) === i; }).sort(); }
-  function opt(v) { return '<option>' + esc(v) + '</option>'; }
-
+  // daftar kuis hanya yang sesuai kelas & jenis terpilih, dikelompokkan per jenis
+  function rkPilihKuis() {
+    var f = rkF('kuis'), s = document.getElementById('fKuis'), grup = {}, ada = {};
+    state.rekap.forEach(function (r) {
+      if (ada[r.kk] || (f.kelas && r.kelas !== f.kelas) || (f.jenis && r.jenis !== f.jenis)) return;
+      ada[r.kk] = 1; (grup[r.jenis] = grup[r.jenis] || []).push(r);
+    });
+    if (!ada[f.kuis]) f.kuis = '';
+    s.innerHTML = '<option value="">Semua kuis</option>' + Object.keys(grup).sort(rkSort).map(function (j) {
+      return '<optgroup label="' + esc(j) + '">' + grup[j].sort(function (a, b) { return rkSort(a.jd, b.jd); }).map(function (r) {
+        return '<option value="' + esc(r.kk) + '"' + (r.kk === f.kuis ? ' selected' : '') + '>' + esc(r.jd) + '</option>';
+      }).join('') + '</optgroup>';
+    }).join('');
+  }
   function drawRekap() {
-    var fk = document.getElementById('fKelas').value, fj = document.getElementById('fJenis').value, fq = document.getElementById('fKuis').value, mode = document.getElementById('fMode').value;
-    var rows = state.rekap.filter(function (r) { return (!fk || r.kelas === fk) && (!fj || r.jenis === fj) && (!fq || r.judul_kuis === fq); });
-    if (mode === 'best') {
-      var best = {};
+    var f = rkF('kuis'), best = f.mode === 'best';
+    var rows = rkSaring(state.rekap, f).filter(function (r) { return (!f.jenis || r.jenis === f.jenis) && (!f.kuis || r.kk === f.kuis); });
+    if (best) {
+      var B = {};
       rows.forEach(function (r) {
-        var key = r.username + '|' + r.kuis_id, b = best[key];
-        if (!b) best[key] = Object.assign({ jumlah: 1 }, r);
-        else { b.jumlah++; if (r.nilai > b.nilai) { var j = b.jumlah; best[key] = Object.assign({}, r, { jumlah: j }); } }
+        var key = r.username.toLowerCase() + '|' + r.kk, b = B[key], n = b ? b.jumlah + 1 : 1;
+        if (!b || r.nilai > b.nilai) B[key] = Object.assign({}, r, { jumlah: n }); else b.jumlah = n;
       });
-      rows = Object.keys(best).map(function (k) { return best[k]; })
-        .sort(function (a, b) { return a.kelas.localeCompare(b.kelas) || a.nama.localeCompare(b.nama); });
+      rows = Object.keys(B).map(function (k) { return B[k]; })
+        .sort(function (a, b) { return rkSort(a.kelas, b.kelas) || rkSort(a.nama, b.nama) || rkSort(a.jenis, b.jenis) || rkSort(a.jd, b.jd); });
     }
-    var t = document.getElementById('tbl');
-    if (!rows.length) { t.innerHTML = '<p class="empty">Belum ada nilai yang masuk untuk pilihan ini.</p>'; return; }
-    t.innerHTML = '<div class="table-wrap"><table><thead><tr><th>Nama</th><th>Kelas</th><th>Jenis</th><th>Kuis</th><th>Benar</th><th>Nilai</th><th>' +
-      (mode === 'best' ? 'Dikerjakan' : 'Percobaan') + '</th><th>Pelanggaran</th><th>Waktu</th></tr></thead><tbody>' +
-      rows.map(function (r) {
-        return '<tr><td>' + esc(r.nama) + '</td><td>' + esc(r.kelas) + '</td><td>' + jenisBadge(r.jenis) + '</td><td>' + esc(r.judul_kuis) + '</td>' +
-          '<td class="num">' + r.benar + '/' + r.jumlah_soal + '</td><td class="num">' + r.nilai + '</td>' +
-          '<td class="num">' + (mode === 'best' ? r.jumlah + '×' : 'ke-' + r.percobaan_ke) + '</td>' +
-          '<td class="num' + (r.pelanggaran ? ' warn' : '') + '">' + (r.pelanggaran ? '⚠ ' + r.pelanggaran : '–') + (r.otomatis ? ' (otomatis)' : '') + '</td><td>' + esc(r.waktu) + '</td></tr>';
-      }).join('') + '</tbody></table></div>';
+    rkDaftar(document.getElementById('tbl'), rows, function (r) {
+      return rkBaris({ nama: r.nama, kelas: r.kelas, isi: '<div class="rkl-jd">' + jenisBadge(r.jenis) + '<span lang="ja">' + esc(r.jd) + '</span></div>',
+        meta: [esc(rkWaktu(r.waktu)), best ? r.jumlah + '× dikerjakan' : 'ke-' + r.percobaan_ke, r.pelanggaran ? '<em>⚠ ' + r.pelanggaran + ' pelanggaran</em>' : '', r.otomatis ? 'terkumpul otomatis' : ''],
+        angka: r.nilai, sub: r.benar + '/' + r.jumlah_soal });
+    }, 'Belum ada nilai.');
   }
 
   /* ---------- mulai ---------- */
