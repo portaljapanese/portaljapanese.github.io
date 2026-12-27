@@ -418,6 +418,9 @@
   .wkt-a { display: grid; grid-template-columns: 78px minmax(0, 1fr) 76px; gap: 10px; align-items: center; padding: 4px 0; font-size: .9rem; } .wkt-a b { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .wkt-a i { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; } .wkt-a u { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
   .wkt-h { border-top: 1px solid var(--border); font-size: .92rem; } .wkt-h > summary { padding: 9px 0; } .wkt-h > .wkt-i { padding: 0 0 10px; }
+  .rkg-b { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border); font-size: .95rem; }
+  .rkg-b .rkl-isi, .rkg-b .rkl-nl { grid-row: 1; } .rkg-b .rkl-nl b { font-size: 1.1rem; } .rkg-s { color: var(--muted); font-size: .8rem; white-space: nowrap; }
+  .rkl-cak[open] summary b { display: inline; } .rkg-c { margin: 6px 0; font-size: .88rem; line-height: 1.6; } .rkg-c > b { display: block; font-size: .8rem; color: var(--muted); }
   .rkl.aktif { border-color: var(--ok); margin-bottom: 16px; }
   .rkl-h { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: .95rem; }
   .rkl-h i { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); }
@@ -7190,20 +7193,59 @@ function deckReopen(m) {
     return Number(m[3]) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'][m[2] - 1] +
       (Number(m[1]) !== new Date().getFullYear() ? ' ' + m[1] : '') + (m[4] ? ' · ' + m[4] : '');
   }
-  function rkCakupan(c) {   // cakupan panjang: 2 pertama, sisanya bisa dibuka
+  /* cakupan: 1 materi → judulnya; lebih → "N3 Vocab, N3 Kanji · 11 materi", dibuka → per jenis & minggu */
+  function rkCakupan(c) {
     var s = String(c || '').trim(), x = s.match(/\s*\(\+(\d+) lainnya\)$/), sisa = x ? Number(x[1]) : 0;
     if (x) s = s.slice(0, s.length - x[0].length);
-    var a = s.split(/\s*[;,]\s+/).filter(Boolean).sort(rkSort), n = a.length + sisa;
-    if (!a.length) return '–';
-    if (a.length <= 2 && !sisa) return '<span lang="ja">' + esc(a.join(', ')) + '</span>';
-    return '<details class="rkl-cak"><summary><span lang="ja">' + esc(a.slice(0, 2).join(', ')) + '</span>' + (n > 2 ? ' <b>+' + (n - 2) + '</b>' : '') + '</summary>' +
-      '<span lang="ja">' + a.slice(2).map(esc).join('<br>') + '</span>' + (sisa ? (a.length > 2 ? '<br>' : '') + '+' + sisa + ' lainnya' : '') + '</details>';
+    var a = s.split(/\s*[;,]\s+/).filter(Boolean).sort(rkSort), n = a.length + sisa, grup = {};
+    if (!a.length) return '';
+    if (n === 1) return '<span lang="ja">' + esc(a[0]) + '</span>';
+    a.forEach(function (t) {
+      var m = t.match(/^((?:N\d )?(?:Kanji|Vocab|Grammar|Kosakata))\s+(.+)$/), g = m ? m[1] : '', isi = m ? m[2] : t, w = isi.match(/^(第\d+週) (\d+)日目$/), l = isi.match(/^Lesson (\d+)$/);
+      var G = grup[g] = grup[g] || { n: 0, L: [], ix: {} }, k = w ? w[1] : l ? 'Lesson' : ''; G.n++;
+      if (!k) { G.L.push({ t: isi }); return; }
+      if (!G.ix[k]) G.L.push(G.ix[k] = { t: k, no: [], u: w ? '日目' : '' });
+      G.ix[k].no.push(w ? w[2] : l[1]);
+    });
+    var J = Object.keys(grup).sort(function (p, q) { return grup[q].n - grup[p].n; }), nama = J.filter(Boolean);
+    return '<details class="rkl-cak"><summary>' + (nama.length ? esc(nama.slice(0, 2).join(', ')) + (nama.length > 2 ? ', …' : '') + ' · ' : '') + '<b>' + n + ' materi</b></summary>' + J.map(function (g) {
+      return '<div class="rkg-c">' + (g ? '<b>' + esc(g) + '</b>' : '') + '<span lang="ja">' + grup[g].L.map(function (o) { return esc(o.no ? o.t + ' ' + o.no.join('・') + o.u : o.t); }).join('<br>') + '</span></div>';
+    }).join('') + (sisa ? '<div class="rkg-c">+' + sisa + ' lainnya</div>' : '') + '</details>';
   }
-  // o: { nama, kelas, isi, meta[], angka, sub }
+  // o: { isi, meta[], angka, sub }
   function rkBaris(o) {
-    return '<li><div class="rkl-nm"><b>' + esc(o.nama) + '</b><span>' + esc(o.kelas) + '</span></div><div class="rkl-isi">' + o.isi +
-      '<div class="rkl-meta">' + o.meta.filter(Boolean).map(function (m) { return '<span>' + m + '</span>'; }).join('') + '</div></div>' +
-      '<div class="rkl-nl"><b>' + o.angka + '</b><span>' + o.sub + '</span></div></li>';
+    return '<div class="rkg-b"><div class="rkl-isi">' + o.isi + '<div class="rkl-meta">' + o.meta.filter(Boolean).map(function (m) { return '<span>' + m + '</span>'; }).join('') + '</div></div>' +
+      '<div class="rkl-nl"><b>' + o.angka + '</b><span>' + o.sub + '</span></div></div>';
+  }
+  function rkNama(r) { return '<span class="wkt-n"><b>' + esc(r.nama) + '</b><small>' + esc(r.kelas) + '</small></span>'; }
+  /* Satu baris per murid, isinya dibuat saat dibuka. f.buka = murid yang terbuka → jumlah isi yang tampil (tetap terbuka saat daftar dimuat ulang) */
+  function rkGrup(el, rows, f, ringkas, baris, kosong, cls) {
+    if (!rows.length) { el.innerHTML = kosong ? '<p class="empty">' + kosong + '</p>' : ''; return; }
+    var buka = f.buka = f.buka || {}, per = {}, L = [];
+    rows.forEach(function (r) { var k = r.username.toLowerCase(); if (!per[k]) L.push(per[k] = { k: (cls || '') + k, r: r, rs: [] }); per[k].rs.push(r); });
+    el.innerHTML = '<ul class="rkl ' + (cls || '') + '">' + L.map(function (o) {
+      var x = ringkas(o.rs); return '<li class="wkt-0">' + wkBuka('wkt-m', rkNama(o.r) + (x[1] ? '<small class="rkg-s">' + x[1] + '</small>' : ''), x[0], '') + '</li>';
+    }).join('') + '</ul>';
+    [].forEach.call(el.querySelectorAll('.wkt-m'), function (d, i) {
+      var o = L[i], isi = d.querySelector('.wkt-i');
+      function gambar() {
+        var n = buka[o.k];
+        isi.innerHTML = o.rs.slice(0, n).map(baris).join('') + (o.rs.length > n ? '<div class="rkl-lagi"><button type="button" class="chipbtn">Tampilkan lagi (' + (o.rs.length - n) + ')</button></div>' : '');
+        var b = isi.querySelector('.rkl-lagi button'); if (b) b.addEventListener('click', function () { buka[o.k] += 100; gambar(); });
+      }
+      if (buka[o.k]) { gambar(); d.open = true; }
+      d.addEventListener('toggle', function () {
+        if (!d.isConnected) return;
+        if (!d.open) delete buka[o.k]; else if (!buka[o.k]) { buka[o.k] = 50; gambar(); }
+      });
+    });
+  }
+  // ringkasan nilai: satu macam kuis → nilai tertinggi; campuran → jumlahnya
+  function rkRingkasNilai(kunci, satuan) {
+    return function (rs) {
+      if (rs.some(function (r) { return r[kunci] !== rs[0][kunci]; })) return [rs.length + ' ' + satuan, ''];
+      return [Math.max.apply(null, rs.map(function (r) { return Number(r.nilai) || 0; })), rs.length > 1 ? rs.length + '×' : ''];
+    };
   }
   function rkDaftar(el, rows, baris, kosong) {
     var n = 100;
@@ -7232,8 +7274,8 @@ function deckReopen(m) {
       bindRekapTabs();
       f.kelas = document.getElementById('lKelas').value;
       function draw() {
-        rkDaftar(document.getElementById('ltbl'), rkSaring(rows, f), function (r) {
-          return rkBaris({ nama: r.nama, kelas: r.kelas, isi: '<div class="rkl-jd">' + (r.tugas ? '<span class="rk-tg">Tugas</span>' : r.jenis ? jenisBadge(r.jenis) : '') + (r.tugas ? '<span>' + esc(r.cakupan) + '</span>' : rkCakupan(r.cakupan)) + '</div>',
+        rkGrup(document.getElementById('ltbl'), rkSaring(rows, f), f, function (rs) { return rs.length > 1 ? [rs.length + ' tes', ''] : [rs[0].nilai, '']; }, function (r) {
+          return rkBaris({ isi: '<div class="rkl-jd">' + (r.tugas ? '<span class="rk-tg">Tugas</span>' : r.jenis ? jenisBadge(r.jenis) : '') + (r.tugas ? '<span>' + esc(r.cakupan) + '</span>' : rkCakupan(r.cakupan)) + '</div>',
             meta: [esc(rkWaktu(r.waktu)), 'ke-' + (r.percobaan_ke || 1)], angka: r.nilai, sub: r.benar + '/' + r.jumlah_soal });
         }, 'Belum ada hasil.');
       }
@@ -7250,13 +7292,14 @@ function deckReopen(m) {
     function isi(r) { return '<div class="rkl-jd">' + jenisBadge(r.mode) + rkCakupan(r.cakupan) + '</div>'; }
     function draw() {
       var rs = rkSaring(rows, f), aktif = rs.filter(function (r) { return r.status === 'aktif'; });
-      document.getElementById('fcNow').innerHTML = aktif.length ? '<h3 class="rkl-h"><i></i>Sedang dibuka (' + aktif.length + ')</h3><ul class="rkl aktif">' + aktif.map(function (r) {
-        return rkBaris({ nama: r.nama, kelas: r.kelas, isi: isi(r), meta: ['sejak ' + esc(String(r.mulai).slice(11)), hasil(r)], angka: r.kartu, sub: 'dari ' + r.total });
-      }).join('') + '</ul>' : '';
+      document.getElementById('fcNow').innerHTML = aktif.length ? '<h3 class="rkl-h"><i></i>Sedang dibuka (' + aktif.length + ')</h3><div id="fcAktif"></div>' : '';
+      if (aktif.length) rkGrup(document.getElementById('fcAktif'), aktif, f, function (a) { return [a[0].kartu + '/' + a[0].total, 'sejak ' + esc(String(a[0].mulai).slice(11))]; }, function (r) {
+        return rkBaris({ isi: isi(r), meta: ['sejak ' + esc(String(r.mulai).slice(11)), hasil(r)], angka: r.kartu, sub: 'dari ' + r.total });
+      }, '', 'aktif');
       rs = rs.filter(function (r) { return r.status !== 'aktif'; });
       if (f.mode === 'last') { var seen = {}; rs = rs.filter(function (r) { var k = r.username.toLowerCase(); if (seen[k]) return false; seen[k] = 1; return true; }); }
-      rkDaftar(document.getElementById('ftbl'), rs, function (r) {
-        return rkBaris({ nama: r.nama, kelas: r.kelas, isi: isi(r), meta: [esc(rkWaktu(r.mulai)), lama(r), hasil(r), r.status === 'selesai' ? '' : 'berhenti'], angka: r.kartu, sub: 'dari ' + r.total });
+      rkGrup(document.getElementById('ftbl'), rs, f, function (a) { return [wkLama(a.reduce(function (n, r) { return n + (Number(r.durasi) || 0); }, 0)), a.length > 1 ? a.length + ' sesi' : '']; }, function (r) {
+        return rkBaris({ isi: isi(r), meta: [esc(rkWaktu(r.mulai)), lama(r), hasil(r), r.status === 'selesai' ? '' : 'berhenti'], angka: r.kartu, sub: 'dari ' + r.total });
       }, aktif.length ? 'Belum ada sesi lain.' : 'Belum ada aktivitas.');
     }
     function kerangka() {
@@ -7323,7 +7366,7 @@ function deckReopen(m) {
           return (f.urut === 'banyak' ? b.total - a.total : f.urut === 'sedikit' ? a.total - b.total : 0) || rkSort(a.nama, b.nama);
         });
         rkDaftar(document.getElementById('wtbl'), L, function (o) {
-          var nm = '<span class="wkt-n"><b>' + esc(o.nama) + '</b><small>' + esc(o.kelas) + '</small></span>';
+          var nm = rkNama(o);
           if (!o.total) return '<li class="wkt-0"><div class="wkt-k">' + nm + '<b class="wkt-t">0</b></div></li>';
           return '<li class="wkt-0">' + wkBuka('wkt-m', nm, wkLama(o.total), wkRinci(o.a) +
             '<h4>Per hari</h4>' + o.hari.sort(function (a, b) { return a.tanggal < b.tanggal ? 1 : -1; }).map(function (h) {
@@ -7390,8 +7433,8 @@ function deckReopen(m) {
       rows = Object.keys(B).map(function (k) { return B[k]; })
         .sort(function (a, b) { return rkSort(a.kelas, b.kelas) || rkSort(a.nama, b.nama) || rkSort(a.jenis, b.jenis) || rkSort(a.jd, b.jd); });
     }
-    rkDaftar(document.getElementById('tbl'), rows, function (r) {
-      return rkBaris({ nama: r.nama, kelas: r.kelas, isi: '<div class="rkl-jd">' + jenisBadge(r.jenis) + '<span lang="ja">' + esc(r.jd) + '</span></div>',
+    rkGrup(document.getElementById('tbl'), rows, f, rkRingkasNilai('kk', 'nilai'), function (r) {
+      return rkBaris({ isi: '<div class="rkl-jd">' + jenisBadge(r.jenis) + '<span lang="ja">' + esc(r.jd) + '</span></div>',
         meta: [esc(rkWaktu(r.waktu)), best ? r.jumlah + '× dikerjakan' : 'ke-' + r.percobaan_ke, r.pelanggaran ? '<em>⚠ ' + r.pelanggaran + ' pelanggaran</em>' : '', r.otomatis ? 'terkumpul otomatis' : ''],
         angka: r.nilai, sub: r.benar + '/' + r.jumlah_soal });
     }, 'Belum ada nilai.');
