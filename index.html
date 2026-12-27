@@ -8308,15 +8308,26 @@ function arAvatarLoad() {
     if (!r.avatar) call('simpanAvatar', state.token, AR.av).catch(function () {});
   });
 }
+// bagian pengaturan yang tertutup: judul + ringkasan, isi muncul saat diklik
+function arsBag(judul, id, isi, cls, idB) {
+  return '<details class="ars' + (cls ? ' ' + cls : '') + '"' + (idB ? ' id="' + idB + '"' : '') + '><summary><b>' + judul + '</b><small' + (id ? ' id="' + id + '"' : '') + '></small><i aria-hidden="true">›</i></summary><div class="ars-i">' + isi + '</div></details>';
+}
+function arsTeks(id, t) { var e = document.getElementById(id); if (e && e.textContent !== t) e.textContent = t; }
+function arsPilih(id) { var e = document.getElementById(id); return e && e.options[e.selectedIndex] ? e.options[e.selectedIndex].text : ''; }
+function arsSoal(pk, ks) { var a = arChecked(pk).length, b = arChecked(ks).length; return a + b ? [a ? a + ' paket' : '', b ? b + ' kuis' : ''].filter(Boolean).join(' · ') : 'belum dipilih'; }
+function arsHadiah() { var n = 0; [1, 2, 3].forEach(function (i) { var a = document.getElementById('arHj' + i), k = document.getElementById('arHjK' + i); if ((a && a.value) || (k && +k.value > 0)) n++; }); return n ? n + ' juara' : 'tidak ada'; }
+// angka di luar batas / pecahan dirapikan begitu selesai diisi; kosong → nilai awal
+function arsAngka(id, awal) { var e = document.getElementById(id), v = e.value === '' || isNaN(+e.value) ? awal : Math.max(+e.min, Math.min(+e.max, Math.round(+e.value))); if (String(v) !== e.value) e.value = v; return v; }
+function arsKurang(sel, err, teks) { var d = document.querySelector(sel); if (d && (d = d.closest('details'))) d.open = true; err.textContent = teks; if (d) d.scrollIntoView({ block: 'nearest' }); }
 function arHome() {
   arenaStop();
   arPanel().onclick = null;
   var guru = arGuru(), last = load('ar_last') || '';
-  var h = '<div class="ar-wrap">' +
-    '<div class="ar-card"><div class="ar-me"><svg viewBox="0 0 200 250" data-arpv="me"></svg><div>' +
+  var h = '<div class="ar-wrap">', saya = '<div class="ar-card' + (guru ? ' ars-me' : '') + '"><div class="ar-me"><svg viewBox="0 0 200 250" data-arpv="me"></svg><div>' +
     '<h3>Petinjuku</h3><p class="ar-muted">' + esc(state.user.nama) + '</p><div class="ar-row">' +
-    '<button class="btn" type="button" id="arKostum">👕 Ganti kostum</button>' +
+    '<button class="btn' + (guru ? ' alt' : '') + '" type="button" id="arKostum">👕 Ganti kostum</button>' +
     '<button class="btn alt" type="button" id="arRiw">📜 Riwayat</button><button class="btn alt" type="button" id="arTk">🪙 Poin & hadiah</button>' + (guru && !window.LMS_MURID ? '<button class="btn alt" type="button" id="arBotKr">🤖 Karakter bot</button>' : '') + '</div></div></div></div>';
+  if (!guru) h += saya;
   if (!guru) {
     h += '<div class="ar-card"><h3>🥊 Masuk arena</h3><p class="ar-muted">Masukkan kode turnamen dari Sensei.</p>' +
       '<div class="ar-row"><input class="ar-code" id="arCode" inputmode="numeric" maxlength="4" placeholder="0000" value="' + esc(last) + '">' +
@@ -8327,11 +8338,12 @@ function arHome() {
       (last ? '<button class="btn alt" type="button" id="arLast">Buka turnamen ' + esc(last) + '</button>' : '') +
       '<button class="btn alt" type="button" id="arPkt">📦 Paket soal (Excel)</button>' +
       '</div><div class="ar-row" style="margin-top:10px"><input class="ar-code" id="arCode" inputmode="numeric" maxlength="4" placeholder="kode">' +
-      '<button class="btn alt" type="button" id="arOpen">Buka kode</button></div><div class="error" id="arErr"></div></div>';
+      '<button class="btn alt" type="button" id="arOpen">Buka kode</button></div><div class="error" id="arErr"></div></div>' + saya;
   }
-  h += '<div class="ar-card"><h3>Aturan</h3><p class="ar-muted">Soal sama tampil di HP kedua petinju. HP awal diatur Sensei.<br>' +
+  var atur = '<p class="ar-muted">Soal sama tampil di HP kedua petinju. HP awal diatur Sensei.<br>' +
     'Benar paling cepat → pukulan −20 (super cepat: <b>UPPERCUT −30</b>). Benar tapi kalah cepat → −10.<br>' +
-    'Salah / waktu habis → kena counter −10. HP habis = <b>K.O.</b> Kalau soal habis, menang angka (sisa HP).</p></div></div>';
+    'Salah / waktu habis → kena counter −10. HP habis = <b>K.O.</b> Kalau soal habis, menang angka (sisa HP).</p>';
+  h += guru ? '<div class="ar-card ars-1">' + arsBag('Aturan tinju', '', atur) + '</div></div>' : '<div class="ar-card"><h3>Aturan</h3>' + atur + '</div></div>';
   arPanel().innerHTML = h;
   document.getElementById('arKostum').onclick = arKostum;
   document.getElementById('arRiw').onclick = arRiwayat;
@@ -8687,48 +8699,61 @@ function arCreateForm() {
     var kelas = []; murid.forEach(function (m) { if (m.kelas && kelas.indexOf(m.kelas) < 0) kelas.push(m.kelas); });
     var lab = function (k) { var c = (typeof catOf === 'function') ? catOf(k.kuis_id, k.judul, '', k.kategori) : ['', '']; return (c[0] ? c[0] + ' · ' : '') + (c[1] ? c[1] + ' — ' : '') + k.judul; };
     var sel = function (id, opts, def) { return '<select class="ar-in" id="' + id + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] == def ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'; };
-    p.innerHTML = '<div class="ar-card ar-form"><h3>Buat turnamen</h3><p class="ar-muted" style="margin:0">Isi dari atas ke bawah, lalu tekan <b>Buat &amp; tampilkan kode</b>.</p>' +
-      '<section class="ar-fs"><h4>1 · Dasar</h4><div class="ar-grid">' +
-      '<label class="ar-f ar-f2"><span>Nama turnamen</span><input class="ar-in" id="arNm" value="Turnamen ' + new Date().toLocaleDateString('id-ID') + '"></label>' +
-      '<label class="ar-f"><span>Mode</span>' + sel('arMode', [['gugur', 'Sistem gugur (bagan)'], ['liga', 'Eliminasi / Liga — semua lawan semua'], ['bebas', 'Sensei pilih lawan (bebas)'], ['tim', 'Tawuran — Tim vs Tim'], ['ffa', 'Tawuran — semua lawan semua (battle royale)']], 'gugur') + '</label>' +
-      '<label class="ar-f ar-f2" id="arTnL" style="display:none"><span>Nama tim (boleh dikosongkan)</span><span style="display:flex;gap:6px;flex-wrap:wrap"><input class="ar-in" id="arTnM" maxlength="24" placeholder="Tim Merah" style="flex:1;min-width:140px;border-left:6px solid #e04848"><input class="ar-in" id="arTnB" maxlength="24" placeholder="Tim Biru" style="flex:1;min-width:140px;border-left:6px solid #3a7bd5"></span></label>' +
-      arLmFormHTML() + '</div>' + arLmHintHTML() + '</section>' +
-      '<section class="ar-fs"><h4>2 · Peserta</h4><div class="ar-muted" style="margin-bottom:6px">Centang murid yang ikut (minimal 2 peserta, termasuk bot & Sensei).</div>' + arGrupBar('arG', kelas, true) +
-      '<div class="ar-list" id="arMurid">' + murid.map(function (m) {
+    p.innerHTML = '<div class="ar-card ar-form arsf"><h3>Buat turnamen</h3><div class="ar-grid">' +
+      '<label class="ar-f ar-f2"><span>Nama</span><input class="ar-in" id="arNm" value="Turnamen ' + new Date().toLocaleDateString('id-ID') + '"></label>' +
+      '<label class="ar-f"><span>Mode</span>' + sel('arMode', [['gugur', 'Sistem gugur'], ['liga', 'Liga (semua lawan semua)'], ['bebas', 'Sensei pilih lawan'], ['tim', 'Tawuran tim'], ['ffa', 'Battle royale']], 'gugur') + '</label>' + arLmFormHTML() +
+      '<div class="ar-f ar-f2" id="arTnL" style="display:none"><span>Nama tim</span><span class="ars-tim"><input class="ar-in" id="arTnM" maxlength="24" placeholder="Tim Merah" aria-label="Nama tim merah" style="border-left:6px solid #e04848"><input class="ar-in" id="arTnB" maxlength="24" placeholder="Tim Biru" aria-label="Nama tim biru" style="border-left:6px solid #3a7bd5"></span></div>' +
+      '</div>' + arLmHintHTML() + '<div class="ars-l">' +
+      arsBag('Peserta', 'arsPs', arGrupBar('arG', kelas, true) + '<div class="ar-list" id="arMurid">' + murid.map(function (m) {
         return '<label data-u="' + esc(m.username) + '" data-kls="' + esc(m.kelas) + '"><input type="checkbox" value="' + esc(m.username) + '" data-nama="' + esc(m.nama) + '"> ' + esc(m.nama) + ' <small>' + esc(m.kelas) + '</small></label>';
-      }).join('') + '</div>' + arBotKarHTML(AR.botKar, 'arBotK') + arBotFormHTML() + '</section>' +
-      '<section class="ar-fs"><h4>3 · Sumber soal</h4>' +
-      '<div class="ar-fsh"><span class="ar-f"><span>Paket Excel</span></span><button class="btn alt" type="button" id="arUpBtn">⬆ Upload Excel Quizizz</button></div>' +
-      '<div class="ar-list" id="arPaket">' + (paket.length ? paket.map(function (k) {
-        return '<label><input type="checkbox" value="' + esc(k.id) + '"> 📦 ' + esc(k.judul) + ' <small>(' + (k.pg + k.isian) + ' soal · isian ' + k.isian + ') · ' + arPakaiTxt(k) + '</small></label>';
-      }).join('') : '<p class="ar-muted">Belum ada paket.</p>') + '</div><div id="arUp"></div>' +
-      '<label class="ar-f" style="margin-top:12px"><span>Kuis LMS</span><input class="ar-in" id="arCari" placeholder="🔍 Cari kuis… mis. N3, 第2週"></label>' +
-      '<div class="ar-list" id="arKuis">' + kuis.map(function (k) {
-        return '<label><input type="checkbox" value="' + esc(k.kuis_id) + '"> ' + esc(lab(k)) + ' <small>(' + k.jumlah_soal + ')</small></label>';
-      }).join('') + '</div><div class="ar-muted" style="margin-top:6px">Soal isian otomatis diberi waktu 1,5× lebih lama.</div></section>' +
-      '<section class="ar-fs"><h4>4 · Aturan pertandingan</h4><div class="ar-grid">' +
-      '<label class="ar-f"><span>HP awal</span><input class="ar-in" id="arHp" type="number" min="30" max="5000" step="10" value="400"></label>' +
-      '<label class="ar-f"><span>Maks. soal per pertandingan</span><input class="ar-in" id="arN" type="number" min="3" max="50" value="15"></label>' +
-      '<label class="ar-f"><span>Detik per soal</span>' + sel('arDur', [[8, '8 detik'], [10, '10 detik'], [15, '15 detik'], [20, '20 detik'], [30, '30 detik']], 10) + '</label>' +
-      '<label class="ar-f" id="arSjRow"><span>🧹 Souji touban</span>' + sel('arSj', [[0, 'tidak ada'], [1, '1 orang'], [2, '2 orang'], [3, '3 orang']], 1) + '</label>' +
-      '<label class="ar-f" id="arPbL"><span>Babak hukuman diikuti</span>' + sel('arPb', [['semua', 'semua yang kalah'], ['b1', 'hanya yang kalah di babak 1']], 'semua') + '</label>' +
-      '<label class="ar-f ar-chk" id="arAutoL" style="display:none"><input type="checkbox" id="arAuto" checked> Lanjut otomatis ke pertandingan berikutnya</label>' +
-      '</div><div class="ar-ntn" id="arHpRek" style="text-align:left"></div></section>' +
-      '<details class="ar-fs ar-fd"><summary><h4>5 · Item <small>batas 💣/makanan &amp; item penonton</small></h4></summary><div class="ar-grid">' +
-      '<label class="ar-f"><span>🎒 Item peserta (💣/makanan) per pertandingan</span>' + sel('arBmx', [[1, 'maks 1×'], [2, 'maks 2×'], [3, 'maks 3×'], [5, 'maks 5×'], [0, 'tanpa batas']], 1) + '</label>' +
-      '<label class="ar-f"><span>🎁 Item dari penonton (per orang)</span>' + sel('arNtnS', [[1, 'maks 1×'], [3, 'maks 3×'], [99, 'tanpa batas'], [0, 'mati']], 1) + '</label>' +
-      '</div>' + arImxHTML() + arEfHTML() + '</details>' +
-      '<details class="ar-fs ar-fs-hj ar-fd"><summary><h4>6 · Hadiah juara <small>opsional</small></h4></summary>' + arHadiahFormHTML(AR.hjPil) + '</details>' +
-      '<div class="ar-act"><button class="btn" type="button" id="arGo">Buat &amp; tampilkan kode</button><button class="btn alt" type="button" id="arBack">Batal</button></div>' +
-      '<div class="error" id="arErr"></div></div>';
+      }).join('') + '</div>' + arBotKarHTML(AR.botKar, 'arBotK') + arBotFormHTML()) +
+      arsBag('Soal', 'arsSl', '<div class="ar-fsh"><div class="ar-lab">Paket Excel</div><button class="btn alt" type="button" id="arUpBtn">⬆ Upload Excel</button></div>' +
+        '<div class="ar-list" id="arPaket">' + (paket.length ? paket.map(function (k) {
+          return '<label><input type="checkbox" value="' + esc(k.id) + '"> ' + esc(k.judul) + ' <small>' + (k.pg + k.isian) + ' soal' + (k.isian ? ' · isian ' + k.isian : '') + ' · ' + arPakaiTxt(k) + '</small></label>';
+        }).join('') : '<p class="ar-muted">Belum ada paket.</p>') + '</div><div id="arUp"></div>' +
+        '<div class="ar-lab">Kuis LMS</div><input class="ar-in" id="arCari" type="search" placeholder="Cari kuis" aria-label="Cari kuis" style="width:100%">' +
+        '<div class="ar-list" id="arKuis">' + kuis.map(function (k) {
+          return '<label><input type="checkbox" value="' + esc(k.kuis_id) + '"> ' + esc(lab(k)) + ' <small>' + k.jumlah_soal + '</small></label>';
+        }).join('') + '</div>') +
+      arsBag('Aturan', 'arsAt', '<div class="ar-grid">' +
+        '<label class="ar-f"><span>HP awal</span><input class="ar-in" id="arHp" type="number" min="30" max="5000" step="10" value="400"></label>' +
+        '<label class="ar-f"><span>Maks. soal per pertandingan</span><input class="ar-in" id="arN" type="number" min="3" max="50" value="15"></label>' +
+        '<label class="ar-f"><span>Waktu per soal</span>' + sel('arDur', [[8, '8 detik'], [10, '10 detik'], [15, '15 detik'], [20, '20 detik'], [30, '30 detik']], 10) + '</label>' +
+        '<label class="ar-f" id="arSjRow"><span>Souji touban</span>' + sel('arSj', [[0, 'tidak ada'], [1, '1 orang'], [2, '2 orang'], [3, '3 orang']], 1) + '</label>' +
+        '<label class="ar-f" id="arPbL"><span>Peserta babak hukuman</span>' + sel('arPb', [['semua', 'semua yang kalah'], ['b1', 'yang kalah di babak 1']], 'semua') + '</label>' +
+        '<label class="ar-f ar-chk" id="arAutoL" style="display:none"><input type="checkbox" id="arAuto" checked> Lanjut otomatis</label>' +
+        '</div><div class="ars-hp" id="arHpRek"></div>') +
+      arsBag('Item', 'arsIt', '<div class="ar-grid">' +
+        '<label class="ar-f"><span>Item peserta per pertandingan</span>' + sel('arBmx', [[1, 'maks 1×'], [2, 'maks 2×'], [3, 'maks 3×'], [5, 'maks 5×'], [0, 'tanpa batas']], 1) + '</label>' +
+        '<label class="ar-f"><span>Item penonton per orang</span>' + sel('arNtnS', [[1, 'maks 1×'], [3, 'maks 3×'], [99, 'tanpa batas'], [0, 'mati']], 1) + '</label>' +
+        '</div>' + arImxHTML() + arEfHTML(), 'ar-fs') +
+      arsBag('Hadiah juara', 'arsHj', arHadiahFormHTML(AR.hjPil)) + '</div>' +
+      '<div class="ars-act"><div class="error" id="arErr" role="alert"></div><button class="btn alt" type="button" id="arBack">Batal</button><button class="btn" type="button" id="arGo">Buat &amp; tampilkan kode</button></div></div>';
     document.getElementById('arBack').onclick = arHome;
-    document.getElementById('arMode').onchange = function () { document.getElementById('arTnL').style.display = this.value === 'tim' ? '' : 'none'; document.getElementById('arSjRow').style.display = this.value === 'tim' ? 'none' : ''; document.getElementById('arPbL').style.display = this.value === 'gugur' ? '' : 'none'; document.getElementById('arAutoL').style.display = this.value === 'liga' ? '' : 'none'; }; arLmFormBind();
+    var form = p.firstElementChild, tampil = function (id, ya) { document.getElementById(id).style.display = ya ? '' : 'none'; };
+    var ringkas = function () {
+      if (!form.isConnected) return;
+      var v = function (id) { return document.getElementById(id).value; }, m = v('arMode'), sj = m !== 'tim' && +v('arSj') > 0;
+      tampil('arTnL', m === 'tim'); tampil('arSjRow', m !== 'tim'); tampil('arPbL', m === 'gugur' && sj); tampil('arAutoL', m === 'liga');
+      var nM = arChecked('#arMurid').length, nB = arChecked('#arBotK').length + Math.max(0, +v('arBotN') || 0), me = document.getElementById('arBotMe').checked;
+      arsTeks('arsPs', nM || nB || me ? [nM ? nM + ' murid' : '', nB ? nB + ' bot' : '', me ? 'Sensei' : ''].filter(Boolean).join(' · ') : 'belum dipilih');
+      arsTeks('arsSl', arsSoal('#arPaket', '#arKuis'));
+      arsTeks('arsAt', 'HP ' + (v('arHp') || '–') + ' · ' + (v('arN') || '–') + ' soal · ' + arsPilih('arDur'));
+      arsTeks('arsIt', 'peserta ' + arsPilih('arBmx').replace('maks ', '') + ' · penonton ' + arsPilih('arNtnS').replace('maks ', '')); arsTeks('arsHj', arsHadiah());
+    };
+    form.addEventListener('change', function (e) {
+      var i = e.target.id; if (i === 'arHp') arsAngka('arHp', document.getElementById('arGame').value === 'lempar' ? 120 : 400); else if (i === 'arN') arsAngka('arN', 15); else if (i === 'arBotN') arsAngka('arBotN', 0);
+      if (i === 'arHp' || i === 'arN') e.target.dispatchEvent(new Event('input', { bubbles: true }));
+      ringkas();
+    });
+    form.addEventListener('input', ringkas); form.addEventListener('click', function () { setTimeout(ringkas, 0); });
+    arLmFormBind();
     document.getElementById('arUpBtn').onclick = function () {
       arUploadBox(document.getElementById('arUp'), function (list) {
         var tot = 0; list.forEach(function (x) { tot += +x.r.jumlah || 0; });
         document.getElementById('arUp').innerHTML = '<p class="ar-muted">✅ ' + list.length + ' paket tersimpan (' + tot + ' soal) dan sudah dicentang.</p>';
         var box = document.getElementById('arPaket'); if (/Belum ada/.test(box.textContent)) box.innerHTML = '';
-        list.forEach(function (x) { box.insertAdjacentHTML('afterbegin', '<label><input type="checkbox" value="' + esc(x.r.id) + '" checked> 📦 ' + esc(x.judul || x.r.id) + ' <small>(' + x.r.jumlah + ' soal)</small></label>'); });
+        list.forEach(function (x) { box.insertAdjacentHTML('afterbegin', '<label><input type="checkbox" value="' + esc(x.r.id) + '" checked> ' + esc(x.judul || x.r.id) + ' <small>' + x.r.jumlah + ' soal</small></label>'); }); ringkas();
       });
     };
     arGrupBind('arG', '#arMurid', true, kelas);
@@ -8736,7 +8761,7 @@ function arCreateForm() {
       var v = this.value.toLowerCase(); Array.prototype.forEach.call(document.querySelectorAll('#arKuis label'), function (l) { l.style.display = l.textContent.toLowerCase().indexOf(v) >= 0 ? '' : 'none'; });
     };
     document.getElementById('arGo').onclick = arCreate;
-    arHpRekBind(); arHadiahFormBind();
+    arHpRekBind(); arHadiahFormBind(); ringkas();
   }).catch(function (e) { p.innerHTML = '<p class="error">' + esc(e.message) + '</p>'; });
 }
 /* ---------- Sensei: upload kostum langsung di web (sheet Item) ---------- */
@@ -9111,15 +9136,11 @@ function arHpRekBind() {
   var g = function (id) { return document.getElementById(id); }, box = g('arHpRek'); if (!box) return;
   var up = function () {
     if (g('arGame') && g('arGame').value === 'lempar') return arHpRekLempar(box, g, up);
-    var n = Math.max(3, Math.min(50, +g('arN').value || 15)), mode = g('arMode').value, hp = +g('arHp').value || 0, R = arHpRek(n, mode, +g('arBmx').value);
+    var n = Math.max(3, Math.min(50, Math.round(+g('arN').value) || 15)), mode = g('arMode').value, hp = +g('arHp').value || 0, R = arHpRek(n, mode, +g('arBmx').value);
     var koAt = Math.max(1, Math.floor(hp / 30));
-    box.innerHTML = '💡 <b>Rekomendasi HP untuk ' + n + ' soal</b>' + (mode === 'tim' ? ' (per anggota tim)' : '') + ': ' +
-      '<button type="button" class="ar-itb" style="display:inline-flex;margin:2px 4px" data-hp="' + R.seimbang + '">⚖️ Seimbang ' + R.seimbang + '</button> ' +
-      '<button type="button" class="ar-itb" style="display:inline-flex;margin:2px 4px" data-hp="' + R.aman + '">🛡️ Soal pasti habis ' + R.aman + '</button>' +
-      '<div style="margin-top:4px">' + (hp >= R.aman ? '✅ HP ' + hp + ': tidak ada yang K.O. sebelum soal habis — pemenang ditentukan sisa HP.' :
-        hp >= R.seimbang ? '👍 HP ' + hp + ': biasanya sampai soal terakhir; K.O. hanya kalau petinju sering salah.' :
-        '⚠️ HP ' + hp + ' terlalu kecil untuk ' + n + ' soal — petinju yang sering salah bisa K.O. sekitar soal ke-' + koAt + '.') + '</div>' +
-      '<div class="ar-muted" style="font-size:12px">Seimbang = rata-rata ±25 HP hilang per soal. Soal pasti habis = kerusakan terbesar 40 per soal (uppercut 30 + counter 10)' + (mode === 'ffa' ? ', battle royale bisa dikeroyok sampai ±60' : '') + ' + Bomb. Bomb dari penonton & makanan tidak dihitung.</div>';
+    box.innerHTML = '<div class="ar-row"><button type="button" class="ar-itb" data-hp="' + R.seimbang + '">⚖️ Seimbang ' + R.seimbang + '</button>' +
+      '<button type="button" class="ar-itb" data-hp="' + R.aman + '">🛡️ Tanpa K.O. ' + R.aman + '</button></div>' +
+      (hp && hp < R.seimbang ? '<span>⚠️ Bisa K.O. sekitar soal ke-' + koAt + '</span>' : '');
     Array.prototype.forEach.call(box.querySelectorAll('[data-hp]'), function (b) { b.onclick = function () { g('arHp').value = b.getAttribute('data-hp'); up(); }; });
   };
   ['arN', 'arHp', 'arMode', 'arBmx', 'arGame'].forEach(function (id) { var e = g(id); if (e) e.addEventListener(e.tagName === 'SELECT' ? 'change' : 'input', up); });
@@ -9129,19 +9150,11 @@ function arHpRekBind() {
 // Duel (gugur/liga/bebas): pelempar bergantian → tiap orang dilempari ±n/2 kali; rata-rata ±15 per lemparan (±60% kena, payung ½).
 // Tawuran lempar: tiap murid n soal sendiri, benar ±70% = amunisi, kena ±55% × ±26 → rata-rata ±10 HP hilang per soal; tanpa item.
 function arHpRekLempar(box, g, up) {
-  var n = Math.max(3, Math.min(50, +g('arN').value || 15)), mode = g('arMode').value, hp = +g('arHp').value || 0;
+  var n = Math.max(3, Math.min(50, Math.round(+g('arN').value) || 15)), mode = g('arMode').value, hp = +g('arHp').value || 0;
   var r10 = function (x) { return Math.ceil(x / 10) * 10; }, tw = mode === 'tim' || mode === 'ffa', bmx = +g('arBmx').value, bom = (bmx > 0 ? bmx : 3) * 30;
   var R = tw ? { a: r10(6 * n), b: r10(10 * n), c: r10(15 * n) } : { a: r10(5 * n), b: r10(8 * n), c: r10(23 * n + bom) };
-  var btn = function (v, t) { return '<button type="button" class="ar-itb" style="display:inline-flex;margin:2px 4px" data-hp="' + v + '">' + t + ' ' + v + '</button>'; };
-  box.innerHTML = '💡 <b>Rekomendasi HP 🎯 Lempar untuk ' + n + ' soal</b>' + (mode === 'tim' ? ' (per anggota tim)' : '') + ':<br>' +
-    btn(R.a, '⚡ Cepat') + btn(R.b, '⚖️ Seimbang') + btn(R.c, tw ? '🐢 Lama' : '🛡️ Soal pasti habis') +
-    '<div style="margin-top:4px">' + (hp >= R.c ? (tw ? '🐢 HP ' + hp + ': kemungkinan besar soal habis dulu sebelum ada yang gugur — pemenang ditentukan sisa HP.' : '✅ HP ' + hp + ': tidak ada yang K.O. sebelum soal habis — pemenang ditentukan sisa HP.') :
-      hp >= R.b ? '👍 HP ' + hp + ': biasanya sampai mendekati soal terakhir; yang sering salah atau jadi sasaran bisa gugur duluan.' :
-      hp >= R.a ? '⚡ HP ' + hp + ': seru dan cepat — banyak yang gugur di tengah permainan.' :
-      '⚠️ HP ' + hp + ' terlalu kecil untuk ' + n + ' soal — bisa selesai hanya dalam beberapa lemparan.') + '</div>' +
-    '<div class="ar-muted" style="font-size:12px">' + (tw ? 'Tawuran: tiap murid mengerjakan ' + n + ' soal sendiri; tiap jawaban benar = 1 lemparan. Seimbang = rata-rata ±10 HP hilang per soal. ' + (mode === 'ffa' ? 'Battle royale bisa dikeroyok, jadi yang jadi sasaran banyak bisa gugur lebih cepat.' : 'Item tidak dipakai.') :
-      'Duel: pelempar bergantian, jadi tiap murid dilempari ±' + Math.ceil(n / 2) + ' kali. Seimbang = rata-rata ±15 per lemparan. Soal pasti habis = semua lemparan kena kepala dengan 🍉 (45) + Bomb.') +
-    ' Damage: kepala 30 · badan 20 · 🍉 45/30 · 🧦 10 · payung ½.</div>';
+  var btn = function (v, t) { return '<button type="button" class="ar-itb" data-hp="' + v + '">' + t + ' ' + v + '</button>'; };
+  box.innerHTML = '<div class="ar-row">' + btn(R.a, '⚡ Cepat') + btn(R.b, '⚖️ Seimbang') + btn(R.c, tw ? '🐢 Lama' : '🛡️ Tanpa K.O.') + '</div>' + (hp && hp < R.a ? '<span>⚠️ Selesai dalam beberapa lemparan</span>' : '');
   Array.prototype.forEach.call(box.querySelectorAll('[data-hp]'), function (b) { b.onclick = function () { g('arHp').value = b.getAttribute('data-hp'); up(); }; });
 }
 function arChecked(sel) { return Array.prototype.map.call(document.querySelectorAll(sel + ' input:checked'), function (i) { return i.value; }); }
@@ -9150,10 +9163,10 @@ function arCreate() {
   var ps = Array.prototype.map.call(document.querySelectorAll('#arMurid input:checked'), function (i) { return { u: i.value, nama: i.getAttribute('data-nama') }; });
   ps = ps.concat(arBotPeserta()).concat(arBotKarPeserta('arBotK'));
   var ks = arChecked('#arKuis'), pk = arChecked('#arPaket');
-  if (ps.length < 2) { err.textContent = 'Pilih minimal 2 peserta.'; return; }
-  if (!ks.length && !pk.length) { err.textContent = 'Pilih minimal 1 paket atau kuis sebagai sumber soal.'; return; }
+  if (ps.length < 2) { arsKurang('#arMurid', err, 'Pilih minimal 2 peserta.'); return; }
+  if (!ks.length && !pk.length) { arsKurang('#arKuis', err, 'Pilih minimal 1 paket atau kuis.'); return; }
   var mode = document.getElementById('arMode').value;
-  var cfg = { mode: mode, hp: Math.max(30, Math.min(5000, Math.round(+document.getElementById('arHp').value || 200))), n: Math.max(3, Math.min(50, +document.getElementById('arN').value || 15)),
+  var cfg = { mode: mode, hp: arsAngka('arHp', document.getElementById('arGame').value === 'lempar' ? 120 : 400), n: arsAngka('arN', 15),
     dur: +document.getElementById('arDur').value, bomb: +document.getElementById('arBmx').value, ntn: +document.getElementById('arNtnS').value, imx: arImxBaca(), kuis: ks, paket: pk, souji: mode !== 'tim' ? +document.getElementById('arSj').value : 0, pb: mode === 'gugur' && +document.getElementById('arSj').value > 0 ? document.getElementById('arPb').value : '',
     auto: mode === 'liga' && document.getElementById('arAuto').checked, hadiah: arHadiahCfg(), game: arLmGameCfg(mode), angin: arLmAnginCfg(), tnama: mode === 'tim' ? arTnCfg() : null, efek: arEfCfg() };
   arBotCfg(cfg);
@@ -10390,11 +10403,11 @@ function arHadiahFormHTML(hp) {
   var opt = '<option value="">— tidak ada —</option>' +
     (hp.kostum.length ? '<optgroup label="Kostum">' + hp.kostum.map(function (x) { return '<option value="kostum|' + esc(x.id) + '">' + esc(x.nama) + (x.hadiah ? ' 🏆' : '') + ' · ' + esc(AR_SLOTS[x.slot] || x.slot) + '</option>'; }).join('') + '</optgroup>' : '') +
     (hp.game.length ? '<optgroup label="Item game">' + hp.game.map(function (x) { return '<option value="game|' + esc(x.id) + '">' + esc(x.nama) + '</option>'; }).join('') + '</optgroup>' : '');
-  return '<div class="ar-lab">🎁 Hadiah juara (opsional)</div><div class="ar-hjf">' + [1, 2, 3].map(function (n) {
-    return '<label class="ar-muted">Juara ' + n + ' <select class="ar-in" id="arHj' + n + '">' + opt + '</select>' +
-      '<input class="ar-in" id="arHjN' + n + '" type="number" min="1" max="99" value="1" title="jumlah" style="width:64px;display:none">' +
-      ' + 🪙 <input class="ar-in" id="arHjK' + n + '" type="number" min="0" max="100000" step="5" placeholder="0" title="tambahan koin" style="width:84px"> koin</label>';
-  }).join('') + '</div><p class="ar-muted">Diberikan otomatis saat turnamen selesai. Tim vs Tim: semua anggota tim pemenang dapat hadiah juara 1. Sistem gugur: juara 3 = dua pemain yang kalah di semifinal. 🏆 = kostum khusus hadiah. 🪙 Koin = hadiah tambahan di luar poin juara otomatis; boleh diisi tanpa memilih barang.</p>';
+  return '<div class="ars-hj">' + [1, 2, 3].map(function (n) {
+    return '<div><b>Juara ' + n + '</b><select class="ar-in" id="arHj' + n + '" aria-label="Hadiah juara ' + n + '">' + opt + '</select>' +
+      '<input class="ar-in" id="arHjN' + n + '" type="number" min="1" max="99" value="1" aria-label="Jumlah barang juara ' + n + '" style="display:none">' +
+      '<label>🪙 <input class="ar-in" id="arHjK' + n + '" type="number" min="0" max="100000" step="5" placeholder="0" aria-label="Koin juara ' + n + '"></label></div>';
+  }).join('') + '</div>';
 }
 function arHadiahFormBind() {
   [1, 2, 3].forEach(function (n) {
@@ -10882,9 +10895,9 @@ function arDefEf(D, cfg) { var e = (cfg || (AR.t && AR.t.cfg) || {}).efek || {};
 function arEfHTML() {
   var L = ((AR.hjPil && AR.hjPil.game) || []).filter(function (x) { return !/^KZ_/i.test(x.id) && /^[A-Za-z0-9_-]+$/.test(x.id) && x.efek !== 'kuis'; });
   if (!L.length) return '';
-  return '<div class="ar-lab">🔢 Nilai efek item (turnamen ini)</div><div class="ar-row" id="arEf">' + L.map(function (x) {
-    return '<label class="ar-muted">' + arIc(x.id, 22) + esc(x.nama) + ' ' + (x.efek === 'bomb' ? 'lawan −' : 'HP +') + ' <input class="ar-in" type="number" min="1" max="5000" data-eft="' + esc(x.id) + '" placeholder="' + (x.nilai || '') + '" style="width:70px"></label>';
-  }).join('') + '</div><p class="ar-muted">Kosong = nilai standar di 🏷️ Harga barang & item. Bomb yang meledak di tangan sendiri = ½ nilainya.</p>';
+  return '<div class="ar-lab">Nilai efek</div><div class="ars-g" id="arEf">' + L.map(function (x) {
+    return '<label><span>' + arIc(x.id, 22) + esc(x.nama) + (x.efek === 'bomb' ? ' −' : ' +') + '</span><input class="ar-in" type="number" min="1" max="5000" data-eft="' + esc(x.id) + '" placeholder="' + (x.nilai || '') + '"></label>';
+  }).join('') + '</div>';
 }
 function arEfCfg() { var o = {}, n = 0; Array.prototype.forEach.call(document.querySelectorAll('[data-eft]'), function (i) { var v = Math.round(+i.value || 0); if (v > 0) { o[i.getAttribute('data-eft')] = Math.min(5000, v); n++; } }); return n ? o : null; }
 // batas pemakaian per item per petinju per pertandingan (cfg.imx = {ID: n})
@@ -10892,9 +10905,9 @@ function arImxHTML() {
   var L = ((AR.hjPil && AR.hjPil.game) || []).filter(function (x) { return !/^KZ_/i.test(x.id) && /^[A-Za-z0-9_-]+$/.test(x.id); }), sv = {};
   try { sv = JSON.parse(load('ar_imx') || '{}') || {}; } catch (e) { sv = {}; }
   if (!L.length) return '';
-  return '<div class="ar-lab">🎒 Batas per item (tiap petinju, per pertandingan)</div><div class="ar-row" id="arImx">' + L.map(function (x) {
-    return '<label class="ar-muted">' + arIc(x.id, 22) + esc(x.nama) + ' <input class="ar-in" type="number" min="0" max="99" data-imx="' + esc(x.id) + '" value="' + (sv[x.id] > 0 ? sv[x.id] : '') + '" placeholder="∞" style="width:64px"></label>';
-  }).join('') + '</div><p class="ar-muted">Kosong = tidak dibatasi per item (tetap ikut batas total di atas). Contoh: Bento 1 = tiap petinju hanya bisa makan 1 Bento per pertandingan.</p>';
+  return '<div class="ar-lab">Batas per item</div><div class="ars-g" id="arImx">' + L.map(function (x) {
+    return '<label><span>' + arIc(x.id, 22) + esc(x.nama) + '</span><input class="ar-in" type="number" min="0" max="99" data-imx="' + esc(x.id) + '" value="' + (sv[x.id] > 0 ? sv[x.id] : '') + '" placeholder="∞"></label>';
+  }).join('') + '</div>';
 }
 function arImxBaca() {
   var o = {};
@@ -11824,10 +11837,10 @@ arHome = function () {
   if (!arGuru()) return;
   var a = document.getElementById('arNew'); if (!a) return;
   var card = a.closest('.ar-card'), last = load('kz_last') || '';
-  card.insertAdjacentHTML('afterend', '<div class="ar-card"><h3>🎯 Kuis Arena</h3><p class="ar-muted">Kuis ala Quizizz: mode Solo, Team, dan Test, lengkap dengan power-up. Murid masuk dengan kode di tab Arena.</p>'
+  card.insertAdjacentHTML('afterend', '<div class="ar-card"><h3>🎯 Kuis Arena</h3>'
     + '<div class="ar-row"><button class="btn" type="button" id="kzNew">+ Buat Kuis Arena</button>'
     + (last ? '<button class="btn alt" type="button" id="kzLast">Buka kuis ' + esc(last) + '</button>' : '') + '</div><div class="error" id="kzErr"></div></div>');
-  document.getElementById('kzNew').onclick = kzForm;
+  document.getElementById('kzNew').onclick = function () { kzForm(); };
   if (last) document.getElementById('kzLast').onclick = function () { kzBukaHost(last, document.getElementById('kzErr')); };
 };
 var kzArJoinAsli = arJoin;
@@ -11847,67 +11860,72 @@ arOpenHost = function (code, err) {
 };
 
 /* ---------- form Sensei ---------- */
-function kzForm(cfgPakai) {
+// isian yang bukan bagian preset (soal, judul, hadiah, bot): dipasang lagi sesudah preset dimuat
+function kzIsian(res) {
+  var v = function (id) { var e = document.getElementById(id); return e ? e.value : ''; }, o = { res: res, v: {}, c: {}, buka: [] };
+  ['kzJd', 'kzBotN', 'kzBotLv', 'arHj1', 'arHj2', 'arHj3', 'arHjN1', 'arHjN2', 'arHjN3', 'arHjK1', 'arHjK2', 'arHjK3'].forEach(function (k) { o.v[k] = v(k); });
+  ['kzPaket', 'kzKuis', 'kzBotK'].forEach(function (k) { o.c[k] = arChecked('#' + k); });
+  [].forEach.call(arPanel().querySelectorAll('details'), function (d, i) { if (d.open) o.buka.push(i); });
+  return o;
+}
+function kzIsianPasang(o) {
+  Object.keys(o.v).forEach(function (k) { var e = document.getElementById(k); if (e) e.value = o.v[k]; });
+  Object.keys(o.c).forEach(function (k) { [].forEach.call(document.querySelectorAll('#' + k + ' input'), function (i) { i.checked = o.c[k].indexOf(i.value) >= 0; }); });
+  [1, 2, 3].forEach(function (n) { var e = document.getElementById('arHj' + n); if (e && e.onchange) e.onchange(); });
+  [].forEach.call(arPanel().querySelectorAll('details'), function (d, i) { if (o.buka.indexOf(i) >= 0) d.open = true; });
+}
+function kzPsOpsi() { return '<option value="">Preset</option>' + (KZ.presets || []).map(function (x) { return '<option value="' + esc(x.nama) + '"' + (KZ.psNama === x.nama ? ' selected' : '') + '>' + esc(x.nama) + '</option>'; }).join(''); }
+function kzForm(cfgPakai, isian) {
   arenaStop();
-  var p = arPanel(); p.innerHTML = '<div class="loading">Memuat…</div>';
-  Promise.all([call('arenaPaketList', state.token), call('hadiahPilihan', state.token).catch(function () { return null; }), call('kuisArenaPreset', state.token, 'list').catch(function () { return []; }), call('botList', state.token).catch(function () { return []; })]).then(function (res) {
-    var paket = res[0] || []; AR.hjPil = res[1] || { kostum: [], game: [] }; var psAll = res[2] || [], psU = (state.user && state.user.username) || '';
-    KZ.presets = psAll.filter(function (x) { return String(x.nama).indexOf('__') !== 0; }); AR.botKar = res[3] || [];
-    psAll.forEach(function (x) { if (x.nama === '__terakhir:' + psU) KZ_LALU.cfg = x.cfg; else if (x.nama === '__tim:' + psU) KZ_LALU.tim = x.cfg; });
+  var p = arPanel(); if (!isian) p.innerHTML = '<div class="loading">Memuat…</div>';
+  Promise.all(isian ? isian.res : [call('arenaPaketList', state.token), call('hadiahPilihan', state.token).catch(function () { return null; }), call('kuisArenaPreset', state.token, 'list').catch(function () { return []; }), call('botList', state.token).catch(function () { return []; })]).then(function (res) {
+    KZ.formRes = res; var paket = res[0] || []; AR.hjPil = res[1] || { kostum: [], game: [] }; var psAll = res[2] || [], psU = (state.user && state.user.username) || '';
+    if (!isian) KZ.presets = psAll.filter(function (x) { return String(x.nama).indexOf('__') !== 0; }); AR.botKar = res[3] || [];
+    if (!isian) psAll.forEach(function (x) { if (x.nama === '__terakhir:' + psU) KZ_LALU.cfg = x.cfg; else if (x.nama === '__tim:' + psU) KZ_LALU.tim = x.cfg; });
     var kuis = ((state.dash && state.dash.kuis) || []).filter(function (k) { return k.jumlah_soal > 0; });
     var lab = function (k) { var c = (typeof catOf === 'function') ? catOf(k.kuis_id, k.judul, '', k.kategori) : ['', '']; return (c[0] ? c[0] + ' · ' : '') + (c[1] ? c[1] + ' — ' : '') + k.judul; };
     var c = cfgPakai && cfgPakai.mode ? cfgPakai : kzCfgLalu(), bts = kzBatas(c);
     var sel = function (id, opts, def) { return '<select class="ar-in" id="' + id + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(o[0]) === String(def) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'; };
     var ck = function (k, l) { return '<label class="kz-ck"><input type="checkbox" data-k="' + k + '"' + (c[k] ? ' checked' : '') + '> ' + l + '</label>'; };
-    var h = '<div class="kz"><div class="ar-card"><h3>🎯 Buat Kuis Arena</h3>'
-      + '<div class="kz-preset"><label class="kz-ck">Preset <select class="ar-in" id="kzPs"><option value="">— pilih pengaturan tersimpan —</option>' + KZ.presets.map(function (x) { return '<option value="' + esc(x.nama) + '"' + (KZ.psNama === x.nama ? ' selected' : '') + '>' + esc(x.nama) + '</option>'; }).join('') + '</select></label>'
-      + '<button type="button" class="btn alt" data-ps="muat">Muat</button><button type="button" class="btn alt" data-ps="simpan">💾 Simpan pengaturan ini</button><button type="button" class="btn alt" data-ps="hapus" aria-label="Hapus preset">🗑</button></div>'
-      + '<p class="ar-muted">Pengaturan terakhir juga otomatis diingat di perangkat ini. Preset tersimpan di server, jadi bisa dipakai dari perangkat mana pun.</p>'
-      + '<div class="ar-lab">Judul</div><input class="ar-in" id="kzJd" style="width:100%" value="Kuis Arena ' + new Date().toLocaleDateString('id-ID') + '">'
-      + '<div class="ar-lab">Mode</div><div class="kz-modes">'
-      + [['solo', 'Solo', 'tempo sendiri'], ['team', 'Team', 'skor per tim'], ['test', 'Test', 'nilai 0–100']].map(function (m) {
+    var kali = [[-1, 'bebas'], [0, 'dilarang'], [1, '1×'], [2, '2×'], [3, '3×'], [4, '4×'], [5, '5×'], [10, '10×']];
+    var h = '<div class="kz"><div class="ar-card arsf"><h3>Buat Kuis Arena</h3>'
+      + '<div class="ars-ps"><select class="ar-in" id="kzPs" aria-label="Preset">' + kzPsOpsi() + '</select><button type="button" class="btn alt" data-ps="simpan">Simpan</button><button type="button" class="btn alt" data-ps="hapus" aria-label="Hapus preset">🗑</button></div>'
+      + '<label class="ar-f"><span>Judul</span><input class="ar-in" id="kzJd" value="Kuis Arena ' + new Date().toLocaleDateString('id-ID') + '"></label>'
+      + '<div class="kz-modes">' + [['solo', 'Solo', 'tempo sendiri'], ['team', 'Team', 'skor per tim'], ['test', 'Test', 'nilai 0–100']].map(function (m) {
         return '<button type="button" class="kz-mode' + (c.mode === m[0] ? ' on' : '') + '" data-mode="' + m[0] + '" aria-pressed="' + (c.mode === m[0]) + '">' + m[1] + '<small>' + m[2] + '</small></button>';
-      }).join('') + '</div><p class="ar-muted" id="kzModeInfo"></p>'
-      + '<details class="ar-dt" open><summary>📚 Sumber soal <small id="kzSrcN"></small></summary><div class="ar-dtb"><div class="ar-lab">Paket Excel</div><div class="ar-list" id="kzPaket">' + (paket.length ? paket.map(function (k) {
-        return '<label><input type="checkbox" value="' + esc(k.id) + '"> 📦 ' + esc(k.judul) + ' <small>(' + (k.pg + k.isian) + ' soal · isian ' + k.isian + ') · ' + arPakaiTxt(k) + '</small></label>';
-      }).join('') : '<p class="ar-muted">Belum ada paket. Upload lewat 📦 Paket soal (Excel) di beranda Arena.</p>') + '</div>'
-      + '<div class="ar-lab">Kuis LMS</div><input class="ar-in" id="kzCari" placeholder="Cari kuis… mis. N3, 第2週" style="width:100%">'
-      + '<div class="ar-list" id="kzKuis">' + kuis.map(function (k) { return '<label><input type="checkbox" value="' + esc(k.kuis_id) + '"> ' + esc(lab(k)) + ' <small>(' + k.jumlah_soal + ')</small></label>'; }).join('') + '</div></div></details>'
-      + '<details class="ar-dt" open><summary>⚙️ Pengaturan <small>jumlah soal, waktu, tim, bonus</small></summary><div class="ar-dtb"><div class="kz-set">'
-      + '<label>Jumlah soal <input class="ar-in" id="kzN" type="number" min="3" max="120" value="' + c.n + '" style="width:80px"></label>'
-      + '<label>Waktu per soal ' + sel('kzT', [[10, '10 detik'], [15, '15 detik'], [20, '20 detik'], [30, '30 detik'], [45, '45 detik'], [60, '60 detik'], [0, 'Tanpa batas']], c.timer) + '</label>'
-      + '<span class="kz-tm"><label>Jumlah tim ' + sel('kzTeams', [[2, '2 tim'], [3, '3 tim'], [4, '4 tim'], [5, '5 tim'], [6, '6 tim']], c.teams) + '</label>'
-      + '<label>Skor tim ' + sel('kzTs', [['avg', 'rata-rata anggota'], ['sum', 'jumlah anggota']], c.tskor) + '</label>'
-      + '<label style="flex-basis:100%">Nama tim <span style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">' + [0, 1, 2, 3, 4, 5].map(function (i) { return '<input class="ar-in" id="kzTn' + i + '" maxlength="24" placeholder="Tim ' + KZ_TEAMS[i].n + '" value="' + esc((c.tnama || [])[i] || '') + '" style="flex:1;min-width:120px;border-left:6px solid ' + KZ_TEAMS[i].v + '">'; }).join('') + '</span></label></span>'
-      + '<span class="kz-ts"><label>Maks. pelanggaran ' + sel('kzMl', [[1, '1'], [3, '3'], [5, '5']], c.maxLanggar) + '</label></span>'
-      + '</div><div class="kz-cks">' + ck('acakSoal', 'Acak urutan soal tiap murid') + ck('acakOpsi', 'Acak urutan pilihan')
-      + '<span class="kz-jw">' + ck('jawab', 'Tampilkan jawaban benar setelah menjawab') + '</span>'
-      + '<span class="kz-nt">' + ck('lb', 'Murid bisa melihat peringkat') + ck('speed', 'Bonus kecepatan (sampai +400)') + ck('streak', 'Bonus streak (sampai +500)')
-      + ck('redeem', 'Soal penebusan (ulang 1 soal yang salah di akhir)') + ck('pw', 'Power-up &amp; item (saklar utama: kalau tidak dicentang, SEMUA item mati, termasuk dari Tas)') + ck('tas', 'Murid boleh memakai item dari 🎒 Tas (dibeli di toko; hanya berlaku kalau Power-up dicentang)') + ck('zona', '<span style="display:block;min-width:0">🍄 Item sesuai peringkat <i>(rahasia, murid tidak diberi tahu)</i>: yang tertinggal lebih sering dapat power-up, Perisai &amp; Cermin</span>')
-      + '<div class="kz-batas" style="grid-column:1/-1;margin-top:6px"><div class="ar-lab">🎯 Batas pemakaian item per murid: berapa kali boleh dipakai dalam 1 kuis</div>'
-      + '<table style="border-collapse:collapse;width:100%;table-layout:fixed"><tr><th style="width:36%"></th><th style="text-align:left;padding:4px 6px;white-space:normal;vertical-align:middle">🎁 Dari kuis (power-up)</th><th style="text-align:left;padding:4px 6px;white-space:normal;vertical-align:middle">🎒 Dari Tas</th></tr>'
-      + '<tr><td style="padding:4px 6px;white-space:normal;vertical-align:middle">🍱 Makanan<br><small class="ar-muted">🧁 Cupcake, 🍞 Roti, 🍱 Bento</small></td><td style="padding:4px 6px;white-space:normal;vertical-align:middle">' + sel('kzMkK', [[-1, 'bebas'], [0, 'dilarang'], [1, '1×'], [2, '2×'], [3, '3×'], [4, '4×'], [5, '5×'], [10, '10×']], bts.mkK).replace('<select ', '<select style="width:100%;min-width:0;padding-left:8px;padding-right:4px" ') + '</td><td style="padding:4px 6px;white-space:normal;vertical-align:middle">' + sel('kzMkT', [[-1, 'bebas'], [0, 'dilarang'], [1, '1×'], [2, '2×'], [3, '3×'], [4, '4×'], [5, '5×'], [10, '10×']], bts.mkT).replace('<select ', '<select style="width:100%;min-width:0;padding-left:8px;padding-right:4px" ') + '</td></tr>'
-      + '<tr><td style="padding:4px 6px;white-space:normal;vertical-align:middle">⚔️ Item serangan<br><small class="ar-muted">' + KZ_SERANG.map(function (k) { return KZ_PW[k] ? KZ_PW[k].i : ''; }).join('') + ' Serang, Bom, Magnet, dll.</small></td><td style="padding:4px 6px;white-space:normal;vertical-align:middle">' + sel('kzSrK', [[-1, 'bebas'], [0, 'dilarang'], [1, '1×'], [2, '2×'], [3, '3×'], [4, '4×'], [5, '5×'], [10, '10×']], bts.srK).replace('<select ', '<select style="width:100%;min-width:0;padding-left:8px;padding-right:4px" ') + '</td><td style="padding:4px 6px;white-space:normal;vertical-align:middle">' + sel('kzSrT', [[-1, 'bebas'], [0, 'dilarang'], [1, '1×'], [2, '2×'], [3, '3×'], [4, '4×'], [5, '5×'], [10, '10×']], bts.srT).replace('<select ', '<select style="width:100%;min-width:0;padding-left:8px;padding-right:4px" ') + '</td></tr></table></div>'
-      + '<label class="kz-ck" style="grid-column:1/-1;margin-top:6px"><span style="display:block;min-width:0">🎁 <b>Hadiah kalau sering diserang</b>: tiap kena serangan ' + sel('kzBk', [[0, 'mati'], [2, '2×'], [3, '3×'], [4, '4×'], [5, '5×'], [7, '7×'], [10, '10×']], c.batasKena === undefined ? 3 : c.batasKena) + ' murid dapat 1 item acak: 🎲 Taruhan Ganda, 🛡️ Perisai, atau 🎰 Kotak Misteri (berlaku untuk semua murid)</span></label>'
-      + '<p class="ar-muted" style="grid-column:1/-1;margin:2px 0 0">ℹ️ Item <b>dari kuis</b> = didapat acak saat menjawab benar, hangus kalau tidak dipakai sampai kuis selesai. Item <b>dari 🎒 Tas</b> = dibeli murid di toko, hanya berkurang kalau dipakai. Mau tanpa item sama sekali: hilangkan centang Power-up.</p>'
-      + '</span></div></div></details>'
-      + '<details class="ar-dt"><summary>🤖 Bot <small>bot uji coba &amp; bot karakter</small></summary><div class="ar-dtb"><div class="kz-set"><label>Jumlah bot <input class="ar-in" id="kzBotN" type="number" min="0" max="40" value="0" style="width:80px"></label><label>Level bot ' + sel('kzBotLv', [[1, 'Mudah'], [2, 'Sedang'], [3, 'Sulit']], 2) + '</label></div>'
-      + arBotKarHTML(AR.botKar, 'kzBotK')
-      + '<p class="ar-muted" style="margin:6px 0 0">Kalau ada bot <b>uji coba</b> (jumlah bot di atas), kuis ini jadi <b>uji coba</b>: hasil tidak masuk sheet KuisArena, tanpa poin &amp; hadiah. Bot menjawab sendiri (kadang salah) dan bisa diserang. Sensei juga bisa ikut main dengan tampilan murid lewat tombol <b>👀 Ikut main (tampilan murid)</b> di ruang kuis.</p></div></details>'
-      + '<details class="ar-dt kz-nt" id="kzPwBox"><summary>⚡ Power-up <small id="kzPwSum"></small></summary><div class="ar-dtb">'
-      + '<label class="kz-ck">Seberapa sering didapat ' + sel('kzFq', [['jarang', 'Jarang (25% jawaban benar)'], ['normal', 'Normal (50%)'], ['sering', 'Sering (75%)'], ['selalu', 'Setiap jawaban benar']], c.freq) + '</label>'
-      + '<details class="kz-guide"><summary>ℹ️ Cara mengatur frekuensi, wajib &amp; maks</summary><p class="ar-muted">Tekan + supaya item lebih sering keluar, − sampai Mati = tidak keluar. Persen = peluang item itu didapat per jawaban benar. Centang <b>wajib</b> = langsung muncul sebagai pop-up dan harus dipakai saat itu juga. <b>maks</b> = berapa kali item itu boleh dipakai tiap murid dalam satu kuis, termasuk yang dibawa dari Tas (kosong = bebas).</p></details>'
-      + '<details class="kz-guide"><summary>🔢 Nilai efek item (poin)</summary><p class="ar-muted" style="margin:6px 0">Kosong = nilai standar. Berlaku untuk item dari power-up maupun dari Tas, hanya di kuis ini.</p><div class="kz-efg">' + KZ_EF_LBL.map(function (x) { var v = c.efek && c.efek[x[0]] !== undefined && c.efek[x[0]] !== '' ? c.efek[x[0]] : ''; return '<label class="kz-ck">' + x[1] + ' <input class="ar-in" type="number" min="0" max="100000" step="10" data-ef="' + x[0] + '" value="' + esc(v) + '" placeholder="' + kzEfStd(x[0]) + '" style="width:90px"></label>'; }).join('') + '</div><p class="ar-muted" style="font-size:12px;margin:6px 0 0">Angka abu-abu = nilai standar (ubah di 🏷️ Harga barang &amp; item → 🔢 Nilai efek standar).</p></details>' + kzPanduanHTML()
-      + '<div class="kz-pwg">' + KZ_PWK.map(function (k) {
-        return '<div class="kz-pwr"><div class="kz-pwt"><span>' + KZ_PW[k].i + ' ' + KZ_PW[k].n + '</span><label class="kz-wj"><input type="checkbox" data-wj="' + k + '"' + (c.wajib[k] ? ' checked' : '') + '><span>wajib</span></label><label class="kz-wj" title="Maksimal dipakai tiap murid dalam satu kuis (kosong = bebas)"><span>maks</span><input type="number" min="0" max="99" data-mx="' + k + '" value="' + (c.maks && c.maks[k] > 0 ? c.maks[k] : '') + '" placeholder="∞" style="width:48px"></label></div>'
-          + '<div class="kz-sl"><button type="button" class="kz-stp" data-bbs="' + k + '" data-d="-1" aria-label="Kurangi frekuensi ' + KZ_PW[k].n + '">−</button><span class="kz-bar" aria-hidden="true"><i></i></span>'
-          + '<input type="hidden" data-bb="' + k + '" value="' + c.bobot[k] + '"><button type="button" class="kz-stp" data-bbs="' + k + '" data-d="1" aria-label="Tambah frekuensi ' + KZ_PW[k].n + '">+</button><output data-bbo="' + k + '"></output></div></div>';
-      }).join('') + '</div><div class="ar-row" style="margin-top:8px"><button type="button" class="btn alt" data-bbset="5">Semua sedang</button><button type="button" class="btn alt" data-bbset="0">Matikan semua</button>'
-      + '<button type="button" class="btn alt" data-wjset="atk">Wajib: item serangan saja</button><button type="button" class="btn alt" data-wjset="none">Tidak ada yang wajib</button>'
-      + '<button type="button" class="btn alt" data-toko="1">🛒 Masukkan item kuis ke toko</button></div><p class="ar-muted" id="kzTokoInfo"></p></div></details>'
-      + '<details class="ar-dt kz-nt" id="kzHjBox"><summary>🎁 Hadiah juara <small id="kzHjSum">opsional</small></summary><div class="ar-dtb">' + (typeof arHadiahFormHTML === 'function' ? arHadiahFormHTML(AR.hjPil) : '') + '</div></details>'
-      + '<div class="ar-row" style="margin-top:14px"><button class="btn" type="button" id="kzGo">Buat &amp; tampilkan kode</button><button class="btn alt" type="button" id="kzBack">Batal</button></div>'
-      + '<div class="error" id="kzErr"></div></div></div>';
+      }).join('') + '</div><div class="ars-l">'
+      + arsBag('Soal', 'kzSrcN', '<div class="ar-lab">Paket Excel</div><div class="ar-list" id="kzPaket">' + (paket.length ? paket.map(function (k) {
+        return '<label><input type="checkbox" value="' + esc(k.id) + '"> ' + esc(k.judul) + ' <small>' + (k.pg + k.isian) + ' soal' + (k.isian ? ' · isian ' + k.isian : '') + ' · ' + arPakaiTxt(k) + '</small></label>';
+      }).join('') : '<p class="ar-muted">Belum ada paket.</p>') + '</div>'
+        + '<div class="ar-lab">Kuis LMS</div><input class="ar-in" id="kzCari" type="search" placeholder="Cari kuis" aria-label="Cari kuis" style="width:100%">'
+        + '<div class="ar-list" id="kzKuis">' + kuis.map(function (k) { return '<label><input type="checkbox" value="' + esc(k.kuis_id) + '"> ' + esc(lab(k)) + ' <small>' + k.jumlah_soal + '</small></label>'; }).join('') + '</div>')
+      + arsBag('Pengaturan', 'kzAtSum', '<div class="ar-grid">'
+        + '<label class="ar-f"><span>Jumlah soal</span><input class="ar-in" id="kzN" type="number" min="3" max="120" value="' + c.n + '"></label>'
+        + '<label class="ar-f"><span>Waktu per soal</span>' + sel('kzT', [[10, '10 detik'], [15, '15 detik'], [20, '20 detik'], [30, '30 detik'], [45, '45 detik'], [60, '60 detik'], [0, 'Tanpa batas']], c.timer) + '</label>'
+        + '<label class="ar-f kz-ts"><span>Maks. pelanggaran</span>' + sel('kzMl', [[1, '1'], [3, '3'], [5, '5']], c.maxLanggar) + '</label></div>'
+        + '<div class="kz-tm"><div class="ar-grid"><label class="ar-f"><span>Jumlah tim</span>' + sel('kzTeams', [[2, '2 tim'], [3, '3 tim'], [4, '4 tim'], [5, '5 tim'], [6, '6 tim']], c.teams) + '</label>'
+        + '<label class="ar-f"><span>Skor tim</span>' + sel('kzTs', [['avg', 'rata-rata anggota'], ['sum', 'jumlah anggota']], c.tskor) + '</label></div>'
+        + '<div class="ar-lab">Nama tim</div><div class="ars-tim">' + [0, 1, 2, 3, 4, 5].map(function (i) { return '<input class="ar-in" id="kzTn' + i + '" maxlength="24" placeholder="Tim ' + KZ_TEAMS[i].n + '" aria-label="Nama tim ' + (i + 1) + '" value="' + esc((c.tnama || [])[i] || '') + '" style="border-left:6px solid ' + KZ_TEAMS[i].v + '">'; }).join('') + '</div></div>'
+        + '<div class="kz-cks">' + ck('acakSoal', 'Acak urutan soal') + ck('acakOpsi', 'Acak pilihan')
+        + '<span class="kz-jw">' + ck('jawab', 'Tampilkan jawaban benar') + '</span>'
+        + '<span class="kz-nt">' + ck('lb', 'Murid lihat peringkat') + ck('speed', 'Bonus kecepatan') + ck('streak', 'Bonus streak') + ck('redeem', 'Soal penebusan') + ck('pw', 'Power-up &amp; item') + '</span></div>')
+      + arsBag('Power-up &amp; item', 'kzPwSum', '<div class="ar-grid"><label class="ar-f"><span>Power-up didapat</span>' + sel('kzFq', [['jarang', 'Jarang (25%)'], ['normal', 'Normal (50%)'], ['sering', 'Sering (75%)'], ['selalu', 'Setiap jawaban benar']], c.freq) + '</label>'
+        + '<label class="ar-f"><span>Hadiah saat diserang</span>' + sel('kzBk', [[0, 'mati'], [2, 'tiap 2×'], [3, 'tiap 3×'], [4, 'tiap 4×'], [5, 'tiap 5×'], [7, 'tiap 7×'], [10, 'tiap 10×']], c.batasKena === undefined ? 3 : c.batasKena) + '</label></div>'
+        + '<div class="kz-cks">' + ck('tas', 'Boleh pakai item dari Tas') + ck('zona', 'Yang tertinggal lebih sering dapat (rahasia)') + '</div>'
+        + '<div class="ar-lab">Batas pakai per murid</div><div class="ars-bt"><span></span><small>Dari kuis</small><small>Dari Tas</small>'
+        + '<span>🍱 Makanan</span>' + sel('kzMkK', kali, bts.mkK) + sel('kzMkT', kali, bts.mkT) + '<span>⚔️ Serangan</span>' + sel('kzSrK', kali, bts.srK) + sel('kzSrT', kali, bts.srT) + '</div>'
+        + '<div class="ar-lab">Peluang tiap item</div><div class="ars-tb"><button type="button" class="btn alt" data-bbset="5">Semua sedang</button><button type="button" class="btn alt" data-bbset="0">Matikan semua</button>'
+        + '<button type="button" class="btn alt" data-wjset="atk">Wajib: serangan</button><button type="button" class="btn alt" data-wjset="none">Tanpa wajib</button></div>'
+        + '<div class="kz-pwg">' + KZ_PWK.map(function (k) {
+          return '<div class="kz-pwr"><div class="kz-pwt"><span>' + KZ_PW[k].i + ' ' + KZ_PW[k].n + '</span><label class="kz-wj" title="Harus langsung dipakai"><input type="checkbox" data-wj="' + k + '"' + (c.wajib[k] ? ' checked' : '') + '><span>wajib</span></label><label class="kz-wj" title="Batas pakai per murid"><span>maks</span><input type="number" min="0" max="99" data-mx="' + k + '" value="' + (c.maks && c.maks[k] > 0 ? c.maks[k] : '') + '" placeholder="∞" style="width:48px"></label></div>'
+            + '<div class="kz-sl"><button type="button" class="kz-stp" data-bbs="' + k + '" data-d="-1" aria-label="Kurangi frekuensi ' + KZ_PW[k].n + '">−</button><span class="kz-bar" aria-hidden="true"><i></i></span>'
+            + '<input type="hidden" data-bb="' + k + '" value="' + c.bobot[k] + '"><button type="button" class="kz-stp" data-bbs="' + k + '" data-d="1" aria-label="Tambah frekuensi ' + KZ_PW[k].n + '">+</button><output data-bbo="' + k + '"></output></div></div>';
+        }).join('') + '</div>'
+        + '<details class="kz-guide"><summary>Nilai efek item</summary><div class="ars-g">' + KZ_EF_LBL.map(function (x) { var v = c.efek && c.efek[x[0]] !== undefined && c.efek[x[0]] !== '' ? c.efek[x[0]] : ''; return '<label><span>' + x[1] + '</span><input class="ar-in" type="number" min="0" max="100000" step="10" data-ef="' + x[0] + '" value="' + esc(v) + '" placeholder="' + kzEfStd(x[0]) + '"></label>'; }).join('') + '</div></details>' + kzPanduanHTML()
+        + '<div class="ars-tb"><button type="button" class="btn alt" data-toko="1">Masukkan item kuis ke toko</button></div><p class="ar-muted" id="kzTokoInfo"></p>', 'kz-nt', 'kzPwBox')
+      + arsBag('Bot', 'kzBtSum', arBotKarHTML(AR.botKar, 'kzBotK') + '<div class="ar-lab">Bot uji coba (hasil tidak dicatat)</div><div class="ar-grid"><label class="ar-f"><span>Jumlah bot</span><input class="ar-in" id="kzBotN" type="number" min="0" max="40" value="0"></label><label class="ar-f"><span>Level bot</span>' + sel('kzBotLv', [[1, 'Mudah'], [2, 'Sedang'], [3, 'Sulit']], 2) + '</label></div>')
+      + arsBag('Hadiah juara', 'kzHjSum', arHadiahFormHTML(AR.hjPil), 'kz-nt', 'kzHjBox')
+      + '</div><div class="ars-act"><div class="error" id="kzErr" role="alert"></div><button class="btn alt" type="button" id="kzBack">Batal</button><button class="btn" type="button" id="kzGo">Buat &amp; tampilkan kode</button></div></div></div>';
     p.innerHTML = h;
     var mode = c.mode;
     var upMode = function () {
@@ -11915,10 +11933,9 @@ function kzForm(cfgPakai) {
       p.querySelectorAll('.kz-nt').forEach(function (e) { e.style.display = mode === 'test' ? 'none' : ''; });
       p.querySelector('.kz-tm').style.display = mode === 'team' ? '' : 'none';
       p.querySelector('.kz-ts').style.display = mode === 'test' ? '' : 'none';
-      p.querySelector('.kz-jw label').lastChild.textContent = mode === 'test' ? ' Tampilkan jawaban benar setelah tes selesai' : ' Tampilkan jawaban benar setelah menjawab';
-      document.getElementById('kzModeInfo').textContent = mode === 'test' ? 'Mode Test: tanpa power-up, bonus, dan peringkat untuk murid. Benar/salah tidak ditampilkan selama tes, pindah tab dihitung pelanggaran, dan nilai masuk ke sheet KuisArena serta nilai kuis murid.' : mode === 'team' ? 'Mode Team: Sensei membagi murid ke tim di ruang tunggu. Semua anggota tim pemenang mendapat hadiah juara 1.' : 'Mode Solo: tiap murid mengerjakan dengan tempo sendiri, skor dari benar + kecepatan + streak.';
+      p.querySelector('.kz-jw label').lastChild.textContent = mode === 'test' ? ' Tampilkan jawaban setelah tes' : ' Tampilkan jawaban benar';
     };
-    var bbUp = function () {
+    var form = p.firstElementChild, bbUp = function () {
       var sl = [].slice.call(p.querySelectorAll('input[data-bb]')), f = KZ_FQ[document.getElementById('kzFq').value], tot = 0;
       sl.forEach(function (i) { tot += +i.value; });
       sl.forEach(function (i) {
@@ -11930,21 +11947,28 @@ function kzForm(cfgPakai) {
     };
     // ringkasan di judul bagian yang bisa dilipat + Power-up disembunyikan kalau tidak dicentang (19 Nov 2026)
     var kzRingkas = function () {
-      var nP = p.querySelectorAll('#kzPaket input:checked').length, nK = p.querySelectorAll('#kzKuis input:checked').length, s = document.getElementById('kzSrcN');
-      if (s) s.textContent = nP + nK ? (nP ? nP + ' paket' : '') + (nP && nK ? ' + ' : '') + (nK ? nK + ' kuis' : '') + ' dipilih' : 'belum ada yang dipilih';
-      var hid = [].slice.call(p.querySelectorAll('input[data-bb]')).filter(function (i) { return +i.value > 0; }).length, wj = p.querySelectorAll('input[data-wj]:checked').length, ps = document.getElementById('kzPwSum');
-      if (ps) ps.textContent = hid + ' item aktif' + (wj ? ' · ' + wj + ' wajib' : '');
-      var hj = 0; [1, 2, 3].forEach(function (n) { var a = document.getElementById('arHj' + n), k = document.getElementById('arHjK' + n); if ((a && a.value) || (k && +k.value > 0)) hj++; });
-      var hs = document.getElementById('kzHjSum'); if (hs) hs.textContent = hj ? hj + ' juara diberi hadiah' : 'opsional · belum diatur';
+      if (!form.isConnected) return;
+      var v = function (id) { return document.getElementById(id).value; };
+      arsTeks('kzSrcN', arsSoal('#kzPaket', '#kzKuis'));
+      arsTeks('kzAtSum', (v('kzN') || '–') + ' soal · ' + arsPilih('kzT').toLowerCase() + (mode === 'team' ? ' · ' + v('kzTeams') + ' tim' : ''));
+      var hid = [].slice.call(p.querySelectorAll('input[data-bb]')).filter(function (i) { return +i.value > 0; }).length, wj = p.querySelectorAll('input[data-wj]:checked').length;
+      arsTeks('kzPwSum', hid + ' item aktif' + (wj ? ' · ' + wj + ' wajib' : ''));
+      var nk = arChecked('#kzBotK').length, nb = Math.max(0, +v('kzBotN') || 0);
+      arsTeks('kzBtSum', nk || nb ? [nk ? nk + ' karakter' : '', nb ? nb + ' uji coba' : ''].filter(Boolean).join(' · ') : 'tidak ada');
+      arsTeks('kzHjSum', arsHadiah());
       var pc = p.querySelector('input[data-k="pw"]'), pb = document.getElementById('kzPwBox'); if (pc && pb && mode !== 'test') pb.style.display = pc.checked ? '' : 'none';
     };
-    p.addEventListener('change', kzRingkas); p.addEventListener('input', function (e) { if (e.target && e.target.id && /^arHjK/.test(e.target.id)) kzRingkas(); });
+    form.addEventListener('change', function (e) {
+      if (e.target.id === 'kzN') arsAngka('kzN', 15); else if (e.target.id === 'kzBotN') arsAngka('kzBotN', 0); else if (e.target.id === 'kzPs') { if (e.target.value) kzPreset('muat', mode); return; }
+      kzRingkas();
+    });
+    form.addEventListener('input', kzRingkas);
     p.onclick = function (ev) {
       var t = ev.target.closest('button'); if (!t) return;
       if (t.dataset.mode) { mode = t.dataset.mode; upMode(); }
       else if (t.dataset.bbs) { var hi = p.querySelector('input[data-bb="' + t.dataset.bbs + '"]'); hi.value = Math.max(0, Math.min(10, +hi.value + (+t.dataset.d))); bbUp(); }
       else if (t.dataset.bbset !== undefined) { p.querySelectorAll('input[data-bb]').forEach(function (i) { i.value = t.dataset.bbset; }); bbUp(); }
-      else if (t.dataset.wjset) { p.querySelectorAll('input[data-wj]').forEach(function (i) { i.checked = t.dataset.wjset === 'atk' && KZ_SERANG.indexOf(i.dataset.wj) >= 0; }); }
+      else if (t.dataset.wjset) { p.querySelectorAll('input[data-wj]').forEach(function (i) { i.checked = t.dataset.wjset === 'atk' && KZ_SERANG.indexOf(i.dataset.wj) >= 0; }); kzRingkas(); }
       else if (t.dataset.ps) kzPreset(t.dataset.ps, mode);
       else if (t.dataset.toko) {
         var inf = document.getElementById('kzTokoInfo'); inf.textContent = 'Menyiapkan…';
@@ -11960,6 +11984,8 @@ function kzForm(cfgPakai) {
     document.getElementById('kzBack').onclick = function () { p.onclick = null; arHome(); };
     document.getElementById('kzGo').onclick = function () { kzBuat(mode); };
     var kzT0 = document.getElementById('kzTeams'); if (kzT0) { kzT0.addEventListener('change', kzTnUp); kzTnUp(); }
+    if (typeof arHadiahFormBind === 'function') arHadiahFormBind();
+    if (isian) kzIsianPasang(isian);
     upMode(); bbUp();
     var kzUm = upMode; upMode = function () { kzUm(); kzRingkas(); };
   }).catch(function (e) { p.innerHTML = '<p class="error">' + esc(e.message) + '</p>'; });
@@ -11994,25 +12020,25 @@ function kzPreset(aksi, mode) {
     var c = kzCfgAwal(); for (var k in x.cfg) if (k !== 'hadiah') c[k] = x.cfg[k];
     if (!x.cfg.batas) c.batas = null;
     KZ_PWK.forEach(function (k) { if (typeof c.bobot[k] !== 'number') c.bobot[k] = 0; if (c.wajib[k] === undefined) c.wajib[k] = false; });
-    KZ.psNama = nama; kzForm(c); return;
+    KZ.psNama = nama; kzForm(c, kzIsian(KZ.formRes)); return;
   }
   if (aksi === 'hapus') {
     if (!nama) { err.textContent = 'Pilih preset yang mau dihapus.'; return; }
     if (!confirm('Hapus preset "' + nama + '"?')) return;
-    call('kuisArenaPreset', state.token, 'hapus', nama).then(function () { KZ.psNama = ''; kzForm(kzBacaForm(mode)); }).catch(function (e) { err.textContent = arErr(e); });
+    call('kuisArenaPreset', state.token, 'hapus', nama).then(function () { KZ.psNama = ''; KZ.presets = (KZ.presets || []).filter(function (p) { return p.nama !== nama; }); document.getElementById('kzPs').innerHTML = kzPsOpsi(); err.textContent = ''; kzToast('Preset "' + nama + '" dihapus'); }).catch(function (e) { err.textContent = arErr(e); });
     return;
   }
-  var nm = prompt('Nama preset (mis. "N3 kelas pagi", "Test tanpa item"). Nama yang sama akan ditimpa.', nama || '');
+  var nm = prompt('Nama preset', nama || '');
   if (!nm || !nm.trim()) return;
   var c2 = kzBacaForm(mode); delete c2.hadiah;
   err.textContent = 'Menyimpan preset…';
-  call('kuisArenaPreset', state.token, 'simpan', nm.trim(), c2).then(function () { KZ.psNama = nm.trim(); kzForm(c2); kzToast('Preset "' + nm.trim() + '" tersimpan'); })
+  call('kuisArenaPreset', state.token, 'simpan', nm.trim(), c2).then(function () { nm = nm.trim().slice(0, 60); KZ.psNama = nm; KZ.presets = (KZ.presets || []).filter(function (p) { return p.nama !== nm; }).concat({ nama: nm, cfg: JSON.parse(JSON.stringify(c2)) }); document.getElementById('kzPs').innerHTML = kzPsOpsi(); err.textContent = ''; kzToast('Preset "' + nm.trim() + '" tersimpan'); })
     .catch(function (e) { err.textContent = arErr(e); });
 }
 function kzBuat(mode) {
   var err = document.getElementById('kzErr'), btn = document.getElementById('kzGo');
   var ks = arChecked('#kzKuis'), pk = arChecked('#kzPaket'), judul = document.getElementById('kzJd').value.trim() || 'Kuis Arena';
-  if (!ks.length && !pk.length) { err.textContent = 'Pilih minimal 1 paket atau kuis sebagai sumber soal.'; return; }
+  if (!ks.length && !pk.length) { arsKurang('#kzKuis', err, 'Pilih minimal 1 paket atau kuis.'); return; }
   var cfg = kzBacaForm(mode), code, qs = [], ex = [];
   kzSimpanLalu(cfg);
   btn.disabled = true; err.textContent = 'Menyiapkan soal…';
@@ -13979,11 +14005,11 @@ function arLmFly(lm, steps, hpEnd) {
 /* ---------- form Buat turnamen ---------- */
 function arLmFormHTML() {
   var s = function (id, opts, def) { return '<select class="ar-in" id="' + id + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] == def ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'; };
-  return '<label class="ar-f" id="arGmRow"><span>🎮 Permainan</span>' + s('arGame', [['tinju', '🥊 Tinju'], ['lempar', '🎯 Lempar']], 'tinju') + '</label>' +
-    '<label class="ar-f" id="arAngL" style="display:none"><span>🌬️ Angin (lempar)</span>' + s('arAngin', [[0, 'mati'], [1, 'ringan'], [2, 'liar']], 1) + '</label>';
+  return '<label class="ar-f" id="arGmRow"><span>Permainan</span>' + s('arGame', [['tinju', '🥊 Tinju'], ['lempar', '🎯 Lempar']], 'tinju') + '</label>' +
+    '<label class="ar-f" id="arAngL" style="display:none"><span>Angin</span>' + s('arAngin', [[0, 'mati'], [1, 'ringan'], [2, 'liar']], 1) + '</label>';
 }
 function arLmHintHTML() {
-  return '<div class="ar-ntn" id="arLmHint" style="display:none;text-align:left">🎯 <b>Lempar:</b> tiap soal dijawab berdua. Pelempar benar = lemparan normal + garis bantu (benar super cepat = amunisi besar, salah = amunisi sampah). Yang bertahan benar = payung (damage ½). Lalu pelempar menahan-melepas tombol untuk melempar; giliran bergantian.<br>Kena kepala 30 · badan 20 · amunisi besar 45/30 · sampah 10. Saran HP: lihat 💡 rekomendasi di bagian Aturan pertandingan.<br><b>Tawuran:</b> battle royale tanpa giliran — tiap murid mengerjakan soalnya sendiri, jawaban benar = amunisi yang langsung bisa dilempar ke siapa saja (pilih target); bertahan terakhir menang. Tim vs Tim juga tanpa ronde — tiap murid mengerjakan soalnya sendiri, jawaban benar = 1 amunisi yang bisa dilempar kapan saja; selesai saat HP satu tim habis atau semua soal selesai.</div>';
+  return '<details class="ars-info" id="arLmHint" style="display:none"><summary>Aturan Lempar</summary>Tiap soal dijawab berdua. Pelempar benar = lemparan normal + garis bantu (benar super cepat = amunisi besar, salah = amunisi sampah). Yang bertahan benar = payung (damage ½). Lalu pelempar menahan-melepas tombol untuk melempar; giliran bergantian.<br>Kena kepala 30 · badan 20 · amunisi besar 45/30 · sampah 10.<br><b>Tawuran:</b> battle royale tanpa giliran — tiap murid mengerjakan soalnya sendiri, jawaban benar = amunisi yang langsung bisa dilempar ke siapa saja (pilih target); bertahan terakhir menang. Tim vs Tim juga tanpa ronde — tiap murid mengerjakan soalnya sendiri, jawaban benar = 1 amunisi yang bisa dilempar kapan saja; selesai saat HP satu tim habis atau semua soal selesai.</details>';
 }
 function arLmFormBind() {
   var g = function (id) { return document.getElementById(id); }, gm = g('arGame'), md = g('arMode'); if (!gm || !md) return;
@@ -13995,7 +14021,7 @@ function arLmFormBind() {
     // tawuran lempar (Tim / battle royale) belum memakai item → bagian Item disembunyikan (19 Nov 2026)
     var tw = lp && (md.value === 'tim' || md.value === 'ffa'), bx = g('arBmx'), it = bx && bx.closest('.ar-fs');
     if (it) it.style.display = tw ? 'none' : '';
-    var nt = g('arLmItNt'); if (!nt && it) { it.insertAdjacentHTML('afterend', '<div class="ar-ntn" id="arLmItNt" style="display:none;text-align:left">🎒 Item (💣/makanan/item penonton) tidak dipakai di tawuran lempar.</div>'); nt = g('arLmItNt'); }
+    var nt = g('arLmItNt'); if (!nt && it) { it.insertAdjacentHTML('afterend', '<div class="ars-nt" id="arLmItNt" style="display:none"><b>Item</b><small>tidak dipakai</small></div>'); nt = g('arLmItNt'); }
     if (nt) nt.style.display = tw ? '' : 'none';
   };
   gm.addEventListener('change', up); md.addEventListener('change', up); up();
@@ -14362,7 +14388,7 @@ function arUji() { return !!(AR.t && AR.t.cfg && AR.t.cfg.uji); }
 function arIsBot(k) { return /^~bot/.test(String(k || '')); }
 function arUjiSaya() { return arUji() && AR.t.cfg.senseiMain && state.user ? arKey(state.user.username) : null; }
 function arBotFormHTML() {
-  return '<div class="ar-sub" id="arBotBox"><div><b>🤖 Uji coba vs bot</b> <span class="ar-muted">— khusus Sensei, hasil tidak dicatat (tanpa poin, riwayat, hadiah; stok item tidak berkurang)</span></div><div class="ar-grid" style="margin-top:8px">' +
+  return '<div id="arBotBox"><div class="ar-lab">Uji coba lawan bot (hasil tidak dicatat)</div><div class="ar-grid">' +
     '<label class="ar-f"><span>Jumlah bot</span><input class="ar-in" id="arBotN" type="number" min="0" max="64" value="0"></label>' +
     '<label class="ar-f"><span>Level bot</span><select class="ar-in" id="arBotLv"><option value="1">Mudah</option><option value="2" selected>Sedang</option><option value="3">Sulit</option></select></label>' +
     '<label class="ar-f ar-chk"><input type="checkbox" id="arBotMe"> Sensei ikut bertanding</label></div></div>';
@@ -14447,9 +14473,8 @@ function arAdaBot(t) { return Object.keys((t && t.peserta) || {}).some(arIsBot);
 // daftar bot karakter untuk dicentang di form turnamen / Kuis Arena
 function arBotKarHTML(L, id) {
   L = L || [];
-  return '<div class="ar-sub" style="margin-top:10px"><div><b>🤖 Bot karakter</b> <span class="ar-muted">— ikut sebagai peserta biasa (main otomatis, bisa dirasuki Sensei). Hasil murid tetap dicatat; bot tidak dapat poin, hadiah, atau giliran souji.</span></div>' +
-    (L.length ? '<div class="ar-list" id="' + id + '" style="margin-top:6px">' + L.map(function (b) { return '<label><input type="checkbox" value="' + esc(b.id) + '"> 🤖 ' + esc(b.nama) + ' <small>' + ((AR_BOT[b.lv] || AR_BOT[2]).nm) + '</small></label>'; }).join('') + '</div>'
-      : '<p class="ar-muted" style="margin:6px 0 0">Belum ada bot karakter. Buat di beranda Arena → 🤖 Karakter bot.</p>') + '</div>';
+  return '<div class="ar-lab">Bot karakter</div>' +
+    (L.length ? '<div class="ar-list" id="' + id + '">' + L.map(function (b) { return '<label><input type="checkbox" value="' + esc(b.id) + '"> ' + esc(b.nama) + ' <small>' + ((AR_BOT[b.lv] || AR_BOT[2]).nm) + '</small></label>'; }).join('') + '</div>' : '<p class="ar-muted">Belum ada.</p>');
 }
 function arBotKarPeserta(id) {
   var L = AR.botKar || [], ids = arChecked('#' + id);
@@ -14548,6 +14573,36 @@ html.ar-lmg-on,html.ar-lmg-on body{overflow:hidden!important}
 .ar-lmg #arLmB.ar-lmov>div:first-child{display:none}
 .ar-lmmk{animation:arLmMk .9s ease-in-out infinite}
 /* bagian form yang bisa dilipat (19 Nov 2026) */
+.ars-l{border-top:1px solid var(--border);margin-top:14px}
+.ars{border-bottom:1px solid var(--border)}
+.ars>summary,.ars-nt{display:flex;align-items:center;gap:10px;padding:13px 2px;cursor:pointer;list-style:none}.ars>summary::-webkit-details-marker{display:none}
+.ars>summary b,.ars-nt b{font-size:15px;flex:none}.ars>summary small,.ars-nt small{flex:1;min-width:0;text-align:right;color:var(--muted);font-size:13px}
+.ars>summary i{font-style:normal;width:10px;color:var(--muted);font-size:19px;line-height:1;transition:transform .15s}.ars[open]>summary i{transform:rotate(90deg)}
+.ars-nt{cursor:default;border-bottom:1px solid var(--border)}
+.ars-i{padding:2px 2px 16px}.ars-i>.ar-lab:first-child{margin-top:0}
+.ar-fs.ars{border-top:0;padding-top:0;margin-top:0}
+.ars-1{padding:2px 16px}.ars-1 .ars{border:0}
+.arsf h3{font-size:18px;margin:0 0 12px}.arsf label{margin:0}.arsf .btn{padding:8px 14px;font-size:14px}
+.arsf .ar-f,.arsf .ar-lab{font-size:13px}.arsf select.ar-in{padding-right:28px;text-overflow:ellipsis}
+.arsf .ar-list label{padding:6px;gap:10px;font-weight:500;border-radius:8px}.arsf .ar-list small{margin-left:auto;text-align:right;flex:none;max-width:48%}
+.arsf .kz-cks{gap:2px 14px;margin:12px 0 4px}.arsf .kz-ck{padding:6px 0;font-weight:500;font-size:14.5px}
+.arsf .kz-tm>.ar-grid{margin-top:10px}.arsf .kz-modes{margin:12px 0 0}
+.ars-ps{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;margin-bottom:12px}
+.ars-tim{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.ars-tim .ar-in{width:100%}
+.ars-hj{display:grid;gap:8px}.ars-hj>div{display:flex;align-items:center;gap:8px}.ars-hj b{flex:none;width:56px;font-size:14px}.ars-hj select{flex:1;min-width:0;width:auto}.ars-hj input{width:64px;flex:none}.ars-hj label{display:flex;align-items:center;gap:4px;flex:none}.ars-hj label input{width:76px}
+.ars-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 20px;margin-top:4px}.ars-g label{display:flex;align-items:center;gap:8px;font-weight:500;font-size:14px}.ars-g label>span{flex:1;min-width:0;display:flex;align-items:center;gap:6px}.ars-g input{width:84px;flex:none}
+.ars-bt{display:grid;grid-template-columns:minmax(96px,1fr) repeat(2,minmax(0,1.2fr));gap:6px 8px;align-items:center;font-size:14px}.ars-bt small{color:var(--muted)}.ars-bt select{width:100%;min-width:0}
+.ars-tb{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
+.ars-hp{margin-top:12px;font-size:13px}.ars-hp .ar-row{gap:8px;margin-bottom:6px}
+.ars-info{margin-top:10px;font-size:13px;line-height:1.6;color:var(--muted)}.ars-info summary{cursor:pointer;font-weight:700}
+.ars-act{position:sticky;bottom:0;z-index:5;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin:0 -16px -16px;padding:12px 16px;background:var(--surface);border-radius:0 0 var(--radius) var(--radius)}
+.ars-act .error{flex-basis:100%;margin:0;min-height:0}.ars-act .error:empty,.ar-wrap .error:empty{display:none}
+.ars-l+.ars-act{box-shadow:0 -10px 14px -14px rgba(0,0,0,.35)}
+.ars-me svg{width:72px;height:90px}.ars-me .ar-me{flex-wrap:nowrap}.ars-me h3{margin:0}.ars-me p{margin:0 0 8px}.ars-me .btn{padding:7px 12px;font-size:14px}
+.arsf .kz-pwt>span:first-child{flex:1;min-width:0}.arsf .ars-bt select.ar-in{padding-left:10px;padding-right:20px}
+.arsf .ar-f>.ar-in{height:44px;box-sizing:border-box}
+@media (max-width:520px){.ars-hj>div{flex-wrap:wrap}.ars-hj select{flex:1 0 calc(100% - 64px);width:0}.ars-hj input[id^=arHjN]{margin-left:64px}.ars-hj label{margin-left:auto}}
+@media (max-width:720px){.ars-act{bottom:calc(64px + env(safe-area-inset-bottom,0px))}.ars-act #arGo,.ars-act #kzGo{flex:1}}
 .ar-dt{border:1px solid var(--border);border-radius:12px;margin-top:12px;background:var(--surface)}
 .ar-dt>summary,.ar-fd>summary,.ar-dtc>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;user-select:none}
 .ar-dt>summary{padding:10px 12px;font-weight:800;font-size:15px}
