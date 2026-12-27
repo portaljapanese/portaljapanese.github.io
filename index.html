@@ -408,6 +408,10 @@
   .rkl-nl b { display: block; font-size: 1.35rem; line-height: 1.15; }
   .rkl-cak { min-width: 0; } .rkl-cak summary { cursor: pointer; list-style: none; } .rkl-cak summary::-webkit-details-marker { display: none; }
   .rkl-cak summary b { color: var(--accent-text); white-space: nowrap; } .rkl-cak[open] summary b { display: none; }
+  .wkt-a { display: inline-block; margin-right: 12px; font-size: .88rem; color: var(--muted); white-space: nowrap; } .wkt-a b { color: var(--text); }
+  .wkt-d summary { cursor: pointer; list-style: none; line-height: 1.7; } .wkt-d summary::-webkit-details-marker { display: none; }
+  .wkt-h { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 0 8px; padding: 6px 0; border-top: 1px solid var(--border); font-size: .88rem; } .wkt-h > span, .wkt-h > b { white-space: nowrap; } .wkt-h > span { color: var(--muted); } .wkt-h > div { grid-column: 1 / -1; }
+  .wkt-d[open] summary { padding-bottom: 6px; }
   .rkl.aktif { border-color: var(--ok); margin-bottom: 16px; }
   .rkl-h { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: .95rem; }
   .rkl-h i { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); }
@@ -1699,6 +1703,7 @@
 
   function signOut(expired) {
     if (!expired && typeof fcLogStop === 'function') fcLogStop();
+    if (!expired && typeof wkKirim === 'function') wkKirim(true);
     window._bye = !expired;
     if (state.token && !expired) call('logout', state.token).catch(function () {});
     state.dftG = undefined; state.rekapMode = null; state.token = null; store('lms_token', null); state.kur = null; state.kurTmp = null; state.flow = null;
@@ -3667,6 +3672,87 @@
     FCLOG = null;
   }
   window.addEventListener('pagehide', function () { fcLogStop(); });
+
+  /* ---------- Waktu belajar murid: detik aktif per aktivitas per hari, dikirim tiap 5 menit ke sheet "Waktu" ----------
+     Dihitung hanya saat halaman terlihat & ada sentuhan dalam 3 menit terakhir (audio / Arena berjalan: sampai 30 menit).
+     Yang belum terkirim disimpan di perangkat; tiap kiriman punya id supaya tidak terhitung dua kali. */
+  var WK = { t: 0, sentuh: Date.now(), au: [], kirim: 0, kunci: 'lms_wk_' + Math.random().toString(36).slice(2, 9), beku: [], buf: null };
+  var WK_DIAM = 180000, WK_DIAM_MAKS = 1800000, WK_JEDA = 300000;
+  function wkSentuh() { WK.sentuh = Date.now(); }
+  function wkPasang(w) { ['pointerdown', 'pointermove', 'touchstart', 'keydown', 'wheel', 'scroll'].forEach(function (e) { w.addEventListener(e, wkSentuh, { capture: true, passive: true }); }); }
+  wkPasang(window);
+  try {
+    var wkPlay = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () { if (WK.au.indexOf(this) === -1) WK.au = WK.au.slice(-4).concat(this); return wkPlay.apply(this, arguments); };
+  } catch (e) {}
+  function wkMurid() { return state.token && state.user && state.user.peran === 'murid' && !window.LMS_UJI && !window.LMS_MURID && !window.LMS_JADI ? String(state.user.username).toLowerCase() : ''; }
+  function wkKegiatan() {
+    var c = state.curItem;
+    if (c) return c.t === 'k' ? 'kuis' : 'materi';
+    if (FCLOG && document.getElementById('solo') || document.getElementById('fcArea')) return 'flashcard';
+    return { materi: 'materi', kuis: 'kuis', latihan: 'flashcard', simulasi: 'jlpt', ngobrol: 'ngobrol', arena: 'arena', game: 'game' }[currentTab] || 'lainnya';
+  }
+  function wkBerjalan() {   // tetap dihitung walau layar tidak disentuh
+    if (WK.au.some(function (a) { return !a.paused && !a.ended && !a.loop; })) return true;
+    try { if (window.speechSynthesis && speechSynthesis.speaking) return true; } catch (e) {}
+    var f = document.activeElement; if (f && f.tagName === 'IFRAME') return true;
+    if (currentTab !== 'arena' || state.curItem) return false;
+    if (typeof KZ !== 'undefined' && KZ.code && KZ.meta && KZ.meta.st !== 'selesai') return true;
+    return typeof AR !== 'undefined' && !!AR.code && !!AR.m && AR.m.st !== 'selesai';
+  }
+  function wkHari(d) { var p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+  function wkSimpan() {
+    try { if (WK.buf || WK.beku.length) localStorage.setItem(WK.kunci, JSON.stringify({ t: Date.now(), beku: WK.beku, buf: WK.buf })); else localStorage.removeItem(WK.kunci); } catch (e) {}
+  }
+  function wkTik() {
+    var now = Date.now(), dt = now - WK.t; WK.t = now;
+    var u = wkMurid(); if (!u || document.hidden || dt <= 0) return;
+    dt = Math.min(dt, 15000);   // laptop tidur / tab dibekukan: jeda panjang tidak dihitung
+    [].forEach.call(document.querySelectorAll('iframe'), function (f) { try { if (f.contentWindow && f._wk !== f.contentDocument) { f._wk = f.contentDocument; wkPasang(f.contentWindow); } } catch (e) {} });
+    var diam = now - WK.sentuh;
+    if (diam > WK_DIAM && (diam > WK_DIAM_MAKS || !wkBerjalan())) return;
+    if (WK.buf && WK.buf.u !== u) wkBekukan();
+    var b = WK.buf = WK.buf || { id: Math.random().toString(36).slice(2, 10), u: u, d: {} }, h = wkHari(new Date()), k = wkKegiatan();
+    b.d[h] = b.d[h] || {}; b.d[h][k] = Math.round(((b.d[h][k] || 0) + dt / 1000) * 10) / 10;
+    wkSimpan();
+    if (now - WK.kirim > WK_JEDA) wkKirim(false);
+  }
+  function wkBekukan() { if (WK.buf) { WK.beku.push(WK.buf); WK.buf = null; } }
+  // akhir = halaman ditutup: kirim semuanya sekarang juga
+  function wkKirim(akhir) {
+    var u = wkMurid(); if (!u || (WK.sibuk && !akhir)) return;
+    WK.kirim = Date.now();
+    if (akhir || !WK.beku.some(function (b) { return b.u === u; })) wkBekukan();
+    var L = WK.beku.filter(function (b) { return b.u === u; }).slice(0, 60); wkSimpan();
+    if (!L.length) return;
+    WK.sibuk = true;
+    fetch(LMS_API, { method: 'POST', credentials: 'omit', redirect: 'follow', keepalive: true, body: JSON.stringify({ fn: 'catatWaktu', args: [state.token, L.map(function (b) { return { id: b.id, d: b.d }; })] }) })
+      .then(function (r) { return r.json(); }).then(function (j) {
+        if (!j || !j.ok) return;
+        var ok = L.map(function (b) { return b.id; });
+        WK.beku = WK.beku.filter(function (b) { return ok.indexOf(b.id) === -1; }); wkSimpan();
+      }).catch(function () {}).then(function () { WK.sibuk = false; });
+  }
+  (function () {   // sisa dari tab yang sudah tertutup
+    try {
+      Object.keys(localStorage).forEach(function (k) {
+        if (k.indexOf('lms_wk_') !== 0) return;
+        var x = JSON.parse(localStorage.getItem(k) || 'null'); if (x && Date.now() - x.t < 60000) return;   // masih dipakai tab lain
+        localStorage.removeItem(k); if (x) WK.beku = WK.beku.concat(x.beku || [], x.buf ? [x.buf] : []);
+      });
+    } catch (e) {}
+    WK.t = Date.now(); WK.kirim = Date.now() - WK_JEDA + 40000 + Math.random() * 60000; wkSimpan();
+    setInterval(wkTik, 5000);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) {
+        try { if ((WK.buf || WK.beku.length) && !localStorage.getItem(WK.kunci)) { WK.buf = null; WK.beku = []; } } catch (e) {}   // sudah diambil alih tab lain
+        WK.t = Date.now(); wkSentuh(); return;
+      }
+      if (Date.now() - WK.kirim > 60000) wkKirim(false);
+    });
+    window.addEventListener('pagehide', function () { wkKirim(true); });
+  })();
+
 
 
 
@@ -7057,9 +7143,11 @@ function deckReopen(m) {
     return '<div class="rk-tabs"><button type="button" class="chipbtn' + (active === 'kuis' ? ' on' : '') + '" data-rk="kuis">Nilai kuis</button>' +
       '<button type="button" class="chipbtn' + (active === 'latihan' ? ' on' : '') + '" data-rk="latihan">Tes Flashcard</button>' +
       '<button type="button" class="chipbtn' + (active === 'fc' ? ' on' : '') + '" data-rk="fc">Aktivitas Flashcard</button>' +
+      '<button type="button" class="chipbtn' + (active === 'waktu' ? ' on' : '') + '" data-rk="waktu">Waktu</button>' +
       (state.dftG || active === 'akun' ? '<button type="button" class="chipbtn' + (active === 'akun' ? ' on' : '') + '" data-rk="akun">Akun baru' + (state.dftG && state.dftG.daftar.length ? ' (' + state.dftG.daftar.length + ')' : '') + '</button>' : '') + '</div>';
   }
   function bindRekapTabs() {
+    var on = document.querySelector('.rk-tabs .on'); if (on) on.parentNode.scrollLeft = on.offsetLeft - on.parentNode.offsetLeft - 40;
     document.querySelectorAll('[data-rk]').forEach(function (b) {
       b.addEventListener('click', function () { state.rekapMode = b.getAttribute('data-rk'); renderRekap(); });
     });
@@ -7197,10 +7285,51 @@ function deckReopen(m) {
     }
     muat();
   }
+  /* Waktu belajar per murid (sheet "Waktu") */
+  var WK_NAMA = { materi: 'Materi', kuis: 'Kuis', flashcard: 'Flashcard', jlpt: 'JLPT', ngobrol: 'Ngobrol', arena: 'Arena', game: 'Game', lainnya: 'Lainnya' };
+  function wkLama(m) { m = Math.round(m); return m < 1 ? '< 1 mnt' : m < 60 ? m + ' mnt' : Math.floor(m / 60) + ' j' + (m % 60 ? ' ' + m % 60 + ' m' : ''); }
+  function wkRinci(o) {
+    return Object.keys(WK_NAMA).filter(function (k) { return o[k] > 0; }).sort(function (a, b) { return o[b] - o[a]; })
+      .map(function (k) { return '<span class="wkt-a">' + WK_NAMA[k] + ' <b>' + wkLama(o[k]) + '</b></span>'; }).join('');
+  }
+  function renderRekapWaktu() {
+    var R = rkMulai('waktu'), p = R.p, f = rkF('waktu'); f.rentang = f.rentang || '7'; f.urut = f.urut || 'banyak';
+    call('getRekapWaktu', state.token).then(function (d) {
+      if (R.basi()) return;
+      var pilih = function (id, lbl, k, L) { return '<select id="' + id + '" aria-label="' + lbl + '">' + L.map(function (x) { return '<option value="' + x[0] + '"' + (f[k] === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>'; };
+      p.innerHTML = rekapTabs('waktu') + '<div class="rk-fil"><input type="search" id="wCari" placeholder="Cari nama" aria-label="Cari nama" value="' + esc(f.cari) + '">' +
+        '<select id="wKelas" aria-label="Kelas">' + rkOpsi(unique(d.murid.map(function (m) { return m.kelas; })), 'Semua kelas', f.kelas) + '</select>' +
+        pilih('wRentang', 'Rentang', 'rentang', [['1', 'Hari ini'], ['7', '7 hari'], ['30', '30 hari'], ['0', 'Semua']]) +
+        pilih('wUrut', 'Urutkan', 'urut', [['banyak', 'Waktu terbanyak'], ['sedikit', 'Waktu tersedikit'], ['nama', 'Nama A–Z']]) + '</div><div id="wtbl"></div>';
+      bindRekapTabs();
+      f.kelas = document.getElementById('wKelas').value;
+      function draw() {
+        var n = Number(f.rentang), t = new Date(d.hari + 'T12:00:00'); t.setDate(t.getDate() - n + 1);
+        var dari = n ? wkHari(t) : '', per = {};
+        d.murid.forEach(function (m) { per[m.username.toLowerCase()] = { username: m.username, nama: m.nama, kelas: m.kelas, total: 0, a: {}, hari: [], akhir: '' }; });
+        d.baris.forEach(function (b) {
+          var o = per[b.username.toLowerCase()]; if (!o || b.tanggal < dari) return;
+          var tot = 0; Object.keys(WK_NAMA).forEach(function (k) { var v = b.a[k] || 0; tot += v; o.a[k] = (o.a[k] || 0) + v; });
+          o.total += tot; o.hari.push({ tanggal: b.tanggal, a: b.a, total: tot }); if (b.terakhir > o.akhir) o.akhir = b.terakhir;
+        });
+        var L = rkSaring(Object.keys(per).map(function (k) { return per[k]; }), f).sort(function (a, b) {
+          return (f.urut === 'banyak' ? b.total - a.total : f.urut === 'sedikit' ? a.total - b.total : 0) || rkSort(a.nama, b.nama);
+        });
+        rkDaftar(document.getElementById('wtbl'), L, function (o) {
+          var isi = !o.total ? '<span class="muted">Belum ada</span>' : '<details class="wkt-d"><summary>' + wkRinci(o.a) + '</summary>' +
+            o.hari.sort(function (a, b) { return a.tanggal < b.tanggal ? 1 : -1; }).map(function (h) { return '<div class="wkt-h"><span>' + esc(rkWaktu(h.tanggal)) + '</span><b>' + wkLama(h.total) + '</b><div>' + wkRinci(h.a) + '</div></div>'; }).join('') + '</details>';
+          return rkBaris({ nama: o.nama, kelas: o.kelas, isi: isi, meta: [o.akhir ? 'terakhir ' + esc(rkWaktu(o.akhir)) : ''], angka: o.total ? wkLama(o.total) : '0', sub: o.hari.length ? o.hari.length + ' hari' : '' });
+        }, 'Tidak ada murid.');
+      }
+      rkIsiFilter(f, { cari: 'wCari', kelas: 'wKelas', rentang: 'wRentang', urut: 'wUrut' }, draw);
+      draw();
+    }).catch(function (e) { if (!R.basi()) rkGagal(p, 'waktu', /tidak dikenal/.test(e.message) ? new Error('Aktif setelah Apps Script di-deploy.') : e, renderRekapWaktu); });
+  }
   function renderRekap() {
     if (state.rekapMode === 'akun') { rkMulai('akun'); renderAkunBaru(); return; }
     if (state.rekapMode === 'latihan') { renderRekapLatihan(); return; }
     if (state.rekapMode === 'fc') { renderRekapFc(); return; }
+    if (state.rekapMode === 'waktu') { renderRekapWaktu(); return; }
     var R = rkMulai('kuis'), p = R.p, f = rkF('kuis');
     call('getRekap', state.token).then(function (rows) {
       if (R.basi()) return;
