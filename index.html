@@ -7150,6 +7150,7 @@ function deckReopen(m) {
   /* ---------- rekap guru ---------- */
   function rekapTabs(active) {
     return '<div class="rk-tabs"><button type="button" class="chipbtn' + (active === 'kuis' ? ' on' : '') + '" data-rk="kuis">Nilai kuis</button>' +
+      '<button type="button" class="chipbtn' + (active === 'baru' ? ' on' : '') + '" data-rk="baru">Aktivitas terakhir</button>' +
       '<button type="button" class="chipbtn' + (active === 'latihan' ? ' on' : '') + '" data-rk="latihan">Tes Flashcard</button>' +
       '<button type="button" class="chipbtn' + (active === 'fc' ? ' on' : '') + '" data-rk="fc">Aktivitas Flashcard</button>' +
       '<button type="button" class="chipbtn' + (active === 'waktu' ? ' on' : '') + '" data-rk="waktu">Waktu</button>' +
@@ -7334,6 +7335,44 @@ function deckReopen(m) {
     }
     muat();
   }
+  /* Aktivitas terakhir: kuis, tes flashcard, dan flashcard semua murid dalam satu daftar, terbaru di atas */
+  function renderRekapBaru() {
+    var R = rkMulai('baru'), p = R.p, f = rkF('baru'), gagal = [];
+    function ambil(fn, nama) { return call(fn, state.token).catch(function (e) { gagal.push([nama, e]); return []; }); }
+    Promise.all([ambil('getRekap', 'nilai kuis'), ambil('getRekapLatihan', 'tes flashcard'), ambil('getAktivitasFlashcard', 'flashcard')]).then(function (d) {
+      if (R.basi()) return;
+      if (gagal.length === 3) { rkGagal(p, 'baru', gagal[0][1], renderRekapBaru); return; }
+      var rows = d[0].map(function (r) {
+        return { username: r.username, nama: r.nama, kelas: r.kelas, w: r.waktu, tipe: 'Kuis', angka: r.nilai, sub: r.benar + '/' + r.jumlah_soal,
+          isi: jenisBadge(jenisKuis(r)) + '<span lang="ja">' + esc(r.judul_kuis) + '</span>',
+          meta: ['ke-' + r.percobaan_ke, r.pelanggaran ? '<em>⚠ ' + r.pelanggaran + ' pelanggaran</em>' : '', r.otomatis ? 'terkumpul otomatis' : ''] };
+      }).concat(d[1].map(function (r) {
+        return { username: r.username, nama: r.nama, kelas: r.kelas, w: r.waktu, tipe: 'Tes Flashcard', angka: r.nilai, sub: r.benar + '/' + r.jumlah_soal,
+          isi: r.tugas ? '<span class="rk-tg">Tugas</span><span>' + esc(r.cakupan) + '</span>' : jenisBadge('Tes Flashcard') + rkCakupan(r.cakupan), meta: ['ke-' + (r.percobaan_ke || 1)] };
+      }), d[2].filter(function (r) { return /^Flashcard/i.test(r.mode) || r.status !== 'selesai'; }).map(function (r) {   // tes yang selesai sudah ada di Tes Flashcard
+        var fc = /^Flashcard/i.test(r.mode);
+        return { username: r.username, nama: r.nama, kelas: r.kelas, w: r.mulai, tipe: fc ? 'Flashcard' : 'Tes Flashcard', aktif: r.status === 'aktif', angka: r.kartu, sub: 'dari ' + r.total,
+          isi: jenisBadge(r.mode) + rkCakupan(r.cakupan), meta: [r.status === 'aktif' ? '<b>sedang dibuka</b>' : wkLama(Number(r.durasi) || 0), r.hafal + (fc ? ' hafal' : ' benar'), r.status === 'aktif' || r.status === 'selesai' ? '' : 'berhenti'] };
+      })).sort(function (a, b) { return (b.aktif ? 1 : 0) - (a.aktif ? 1 : 0) || (String(a.w) < String(b.w) ? 1 : String(a.w) > String(b.w) ? -1 : 0); });
+      p.innerHTML = rekapTabs('baru') + '<div class="rk-fil"><input type="search" id="bCari" placeholder="Cari nama" aria-label="Cari nama" value="' + esc(f.cari) + '">' +
+        '<select id="bKelas" aria-label="Kelas">' + rkOpsi(unique(rows.map(function (r) { return r.kelas; })), 'Semua kelas', f.kelas) + '</select>' +
+        '<select id="bJenis" aria-label="Jenis">' + rkOpsi(['Kuis', 'Tes Flashcard', 'Flashcard'], 'Semua aktivitas', f.jenis) + '</select>' +
+        '<select id="bMode" aria-label="Tampilan"><option value="all">Semua</option><option value="last">Terakhir per murid</option></select></div>' +
+        (gagal.length ? '<p class="error">Data ' + esc(gagal.map(function (g) { return g[0]; }).join(' dan ')) + ' gagal dimuat.</p>' : '') + '<div id="btbl"></div>';
+      bindRekapTabs();
+      f.kelas = document.getElementById('bKelas').value; document.getElementById('bMode').value = f.mode;
+      function draw() {
+        var rs = rkSaring(rows, f).filter(function (r) { return !f.jenis || r.tipe === f.jenis; });
+        if (f.mode === 'last') { var seen = {}; rs = rs.filter(function (r) { var k = r.username.toLowerCase(); if (seen[k]) return false; seen[k] = 1; return true; }); }
+        rkDaftar(document.getElementById('btbl'), rs, function (r) {
+          return '<li><div class="rkl-nm"><b>' + esc(r.nama) + '</b><span>' + esc(r.kelas) + '</span></div><div class="rkl-isi"><div class="rkl-jd">' + r.isi + '</div><div class="rkl-meta">' +
+            [esc(rkWaktu(r.w))].concat(r.meta).filter(Boolean).map(function (m) { return '<span>' + m + '</span>'; }).join('') + '</div></div><div class="rkl-nl"><b>' + r.angka + '</b><span>' + r.sub + '</span></div></li>';
+        }, 'Belum ada aktivitas.');
+      }
+      rkIsiFilter(f, { cari: 'bCari', kelas: 'bKelas', jenis: 'bJenis', mode: 'bMode' }, draw);
+      draw();
+    }).catch(function (e) { if (!R.basi()) rkGagal(p, 'baru', e, renderRekapBaru); });
+  }
   /* Waktu belajar per murid (sheet "Waktu") */
   var WK_NAMA = { materi: 'Materi', kuis: 'Kuis', flashcard: 'Flashcard', jlpt: 'JLPT', ngobrol: 'Ngobrol', arena: 'Arena', game: 'Game', lainnya: 'Lainnya' };
   function wkLama(m) { m = Math.round(m); return m < 1 ? '< 1 mnt' : m < 60 ? m + ' mnt' : Math.floor(m / 60) + ' j' + (m % 60 ? ' ' + m % 60 + ' m' : ''); }
@@ -7380,6 +7419,7 @@ function deckReopen(m) {
   }
   function renderRekap() {
     if (state.rekapMode === 'akun') { rkMulai('akun'); renderAkunBaru(); return; }
+    if (state.rekapMode === 'baru') { renderRekapBaru(); return; }
     if (state.rekapMode === 'latihan') { renderRekapLatihan(); return; }
     if (state.rekapMode === 'fc') { renderRekapFc(); return; }
     if (state.rekapMode === 'waktu') { renderRekapWaktu(); return; }
