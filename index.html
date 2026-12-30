@@ -8393,7 +8393,7 @@ function arHome() {
     h += '<div class="ar-card"><h3>🥊 Turnamen</h3><div class="ar-row">' +
       '<button class="btn" type="button" id="arNew">+ Buat turnamen baru</button>' +
       (last ? '<button class="btn alt" type="button" id="arLast">Buka turnamen ' + esc(last) + '</button>' : '') +
-      '<button class="btn alt" type="button" id="arPkt">📦 Paket soal (Excel)</button>' +
+      '<button class="btn alt" type="button" id="arPkt">📦 Paket soal</button><button class="btn alt" type="button" id="arBuat">✏️ Buat soal</button>' +
       '</div><div class="ar-row" style="margin-top:10px"><input class="ar-code" id="arCode" inputmode="numeric" maxlength="4" placeholder="kode">' +
       '<button class="btn alt" type="button" id="arOpen">Buka kode</button></div><div class="error" id="arErr"></div></div>' + saya;
   }
@@ -8412,6 +8412,7 @@ function arHome() {
   else {
     document.getElementById('arNew').onclick = arCreateForm;
     document.getElementById('arPkt').onclick = arPaketPage;
+    document.getElementById('arBuat').onclick = function () { arSoalPage(); };
     if (last) document.getElementById('arLast').onclick = function () { arOpenHost(last, err); };
     document.getElementById('arOpen').onclick = function () { arOpenHost(code(), err); };
   }
@@ -8654,19 +8655,145 @@ function arUploadBox(el, onDone) {
 }
 // jumlah murid berbeda + berapa kali (kuis arena) paket ini dipakai (dihitung mulai 8 Des 2026; 'kali' butuh Code.gs 10 Des)
 function arPakaiTxt(k) { return k.murid ? '👥 ' + k.murid + ' murid' + (k.kali ? ' · ' + k.kali + '× kuis' : '') + (k.terakhir ? ' · terakhir ' + esc(k.terakhir) : '') : 'belum dipakai'; }
+/* ---------- buat soal sendiri: disimpan sebagai paket arena (sama dengan hasil upload Excel) ---------- */
+function arSoalKosong(t) { return { t: t || 'pg', p: '', o: ['', '', '', ''], k: [], a: '', ex: '' }; }
+function arSoalIsi(q) { return !!(q.p.trim() || q.ex.trim() || q.a.trim() || q.o.some(function (x) { return x.trim(); })); }
+// → { s: soal siap simpan } atau { e: pesan }
+function arSoalCek(q) {
+  var p = q.p.trim(), ex = q.ex.trim(); if (!p) return { e: 'soalnya belum ditulis' };
+  if (q.t === 'isian') {
+    var a = q.a.split(/\s*[\/／]\s*/).map(function (x) { return x.trim(); }).filter(Boolean);
+    return a.length ? { s: { t: 'isian', p: p, a: a, ex: ex } } : { e: 'jawabannya belum diisi' };
+  }
+  var o = [], k = [];
+  q.o.forEach(function (x, i) { x = x.trim(); if (!x) return; if (q.k.indexOf(i) >= 0) k.push(o.length); o.push(x); });
+  if (o.length < 2) return { e: 'pilihannya minimal 2' };
+  if (o.some(function (x, i) { return o.indexOf(x) !== i; })) return { e: 'ada pilihan yang sama' };
+  if (!k.length) return { e: 'jawaban benarnya belum ditandai' };
+  return { s: { t: 'pg', p: p, o: o, k: k, ex: ex } };
+}
+// teks tempelan → daftar soal. Pilihan: "A. …", jawaban benar: "*B. …" atau baris "Jawaban: B". Tanpa pilihan = isian.
+function arSoalTempel(teks) {
+  var L = [], q = null, di = '', kosong = false;
+  function baru(p) { q = arSoalKosong(); q.o = []; q.p = p; q.j = ''; L.push(q); di = 'p'; }
+  String(teks || '').split(/\r?\n/).forEach(function (b) {
+    b = b.trim(); if (!b) { kosong = true; return; }
+    var m, jeda = kosong; kosong = false;
+    if ((m = b.match(/^(?:jawaban|jawab|kunci|answer|答え)\s*[:：]\s*(.+)$/i)) && q) { q.j = m[1].trim(); di = ''; return; }
+    if ((m = b.match(/^(?:penjelasan|pembahasan|alasan)\s*[:：]\s*(.*)$/i)) && q) { q.ex = m[1]; di = 'ex'; return; }
+    if ((m = b.match(/^([*✓✅]?)\s*([A-Ea-eＡ-Ｅ])\s*[.)．）]\s*(.+?)\s*([*✓✅]?)$/)) && q && di !== 'ex') { if (m[1] || m[4]) q.k.push(q.o.length); q.o.push(m[3]); di = 'o'; return; }
+    m = b.match(/^\d+\s*[.)．、）]\s*(.+)$/);
+    var penuh = q && (q.o.length || q.j);
+    if (!q || (penuh && (m || jeda || di !== 'ex'))) { baru(m ? m[1] : b); return; }
+    if (di === 'ex') q.ex += '\n' + b; else q.p += '\n' + b;
+  });
+  L.forEach(function (x) {
+    if (x.o.length) { var h = x.j.match(/^([A-Ea-e])\s*(?:[.)．].*)?$/), i = h ? 'abcde'.indexOf(h[1].toLowerCase()) : x.o.indexOf(x.j); if (i >= 0 && i < x.o.length) x.k = [i]; while (x.o.length < 4) x.o.push(''); }
+    else { x.t = 'isian'; x.a = x.j; x.o = ['', '', '', '']; }
+    delete x.j;
+  });
+  return L;
+}
+function arSoalPage(paket) {   // paket: { id, judul } = edit; kosong = soal baru
+  arenaStop(); var nav = AR.nav, p = arPanel(), KEY = 'ar_soal', D = null, ubah = false, sibuk = false;
+  if (paket) {
+    p.innerHTML = '<div class="loading">Memuat soal…</div>';
+    call('arenaPaketLihat', state.token, paket.id).then(function (qs) {
+      if (nav !== AR.nav) return;
+      D = { judul: paket.judul, qs: qs.map(function (q) {
+        var x = arSoalKosong(q.t === 'isian' ? 'isian' : 'pg'); x.p = String(q.p); x.ex = String(q.ex || '');
+        if (x.t === 'isian') x.a = (q.o || []).join(' / '); else { x.o = q.o.map(String); x.k = (q.k || []).slice(); while (x.o.length < 4) x.o.push(''); }
+        return x;
+      }) };
+      tampil();
+    }).catch(function (e) { if (nav === AR.nav) { p.innerHTML = '<div class="ar-card"><p class="error">' + esc(arErr(e)) + '</p><button class="btn alt" type="button" id="asBack">Kembali</button></div>'; document.getElementById('asBack').onclick = arPaketPage; } });
+    return;
+  }
+  try { D = JSON.parse(load(KEY) || 'null'); } catch (e) {}
+  if (!D || !Array.isArray(D.qs) || !D.qs.length) D = { judul: '', qs: [arSoalKosong()] };
+  tampil();
+
+  function simpanDraf() { ubah = true; if (!paket) store(KEY, JSON.stringify(D)); }
+  function kartu(q, i) {
+    var isi = q.t === 'isian';
+    return '<div class="as-q" data-q="' + i + '"><div class="as-h"><b>' + (i + 1) + '</b><span class="as-t"><button type="button" data-t="pg" aria-pressed="' + !isi + '">Pilihan ganda</button><button type="button" data-t="isian" aria-pressed="' + isi + '">Isian</button></span>' +
+      '<button type="button" class="as-x" data-dup="1" aria-label="Salin soal ' + (i + 1) + '" title="Salin">⧉</button><button type="button" class="as-x" data-del="1" aria-label="Hapus soal ' + (i + 1) + '" title="Hapus">✕</button></div>' +
+      '<textarea class="ar-in" data-f="p" rows="2" placeholder="Soal" aria-label="Soal ' + (i + 1) + '">' + esc(q.p) + '</textarea>' +
+      (isi ? '<input class="ar-in" data-f="a" placeholder="Jawaban (kalau lebih dari satu, pisahkan dengan /)" aria-label="Jawaban soal ' + (i + 1) + '" value="' + esc(q.a) + '">'
+        : '<div class="as-o">' + q.o.map(function (o, j) {
+          var ok = q.k.indexOf(j) >= 0, h = 'ABCDE'.charAt(j);
+          return '<div class="' + (ok ? 'ok' : '') + '"><button type="button" data-k="' + j + '" aria-pressed="' + ok + '" aria-label="Tandai ' + h + ' sebagai jawaban benar">' + (ok ? '✓' : h) + '</button><input class="ar-in" data-o="' + j + '" placeholder="Pilihan ' + h + '" aria-label="Pilihan ' + h + ' soal ' + (i + 1) + '" value="' + esc(o) + '"></div>';
+        }).join('') + '</div>') +
+      '<textarea class="ar-in" data-f="ex" rows="' + Math.min(6, q.ex.split('\n').length) + '" placeholder="Penjelasan (hanya Sensei)" aria-label="Penjelasan soal ' + (i + 1) + '">' + esc(q.ex) + '</textarea></div>';
+  }
+  function daftar() { document.getElementById('asL').innerHTML = D.qs.map(kartu).join(''); jumlah(); }
+  function jumlah() { document.getElementById('asGo').textContent = 'Simpan ' + D.qs.filter(arSoalIsi).length + ' soal'; }
+  function fokus(i) { var e = p.querySelector('[data-q="' + i + '"] textarea'); if (e) { e.scrollIntoView({ block: 'center' }); e.focus(); } }
+  function tampil() {
+    p.innerHTML = '<div class="ar-card arsf as"><div class="ar-fsh"><h3>' + (paket ? 'Edit soal' : 'Buat soal') + '</h3><button class="btn alt" type="button" id="asBack">Kembali</button></div>' +
+      '<label class="ar-f"><span>Judul paket</span><input class="ar-in" id="asJd" maxlength="120" value="' + esc(D.judul) + '"></label><div id="asL"></div>' +
+      '<div class="ars-tb"><button class="btn alt" type="button" id="asAdd">+ Tambah soal</button><button class="btn alt" type="button" id="asTp">Tempel banyak soal</button></div>' +
+      '<div id="asTb" hidden><textarea class="ar-in" id="asTx" rows="9" aria-label="Tempel soal" placeholder="' + esc('1. 図書館の読み方は？\nA. としょかん\nB. とうしょかん\nC. ずしょかん\nJawaban: A\nPenjelasan: 図 dibaca と\n\n2. Bahasa Jepangnya "air"?\nJawaban: 水 / みず') + '"></textarea>' +
+      '<div class="ars-tb"><button class="btn" type="button" id="asTg">Masukkan</button></div></div>' +
+      '<div class="ars-act"><div class="error" id="asErr" role="alert"></div><button class="btn" type="button" id="asGo"></button></div></div>';
+    daftar();
+    var el = function (id) { return document.getElementById(id); }, L = el('asL'), err = el('asErr');
+    el('asJd').oninput = function () { D.judul = this.value; simpanDraf(); };
+    L.oninput = function (e) {
+      var c = e.target.closest('[data-q]'); if (!c) return; var q = D.qs[+c.dataset.q];
+      if (e.target.dataset.f) q[e.target.dataset.f] = e.target.value; else if (e.target.dataset.o) q.o[+e.target.dataset.o] = e.target.value;
+      simpanDraf(); jumlah();
+    };
+    L.onclick = function (e) {
+      var b = e.target.closest('button'), c = e.target.closest('[data-q]'); if (!b || !c || sibuk) return;
+      var i = +c.dataset.q, q = D.qs[i];
+      if (b.dataset.k !== undefined) q.k = [+b.dataset.k];
+      else if (b.dataset.t) q.t = b.dataset.t;
+      else if (b.dataset.dup) D.qs.splice(i + 1, 0, JSON.parse(JSON.stringify(q)));
+      else if (b.dataset.del) { if (arSoalIsi(q) && !confirm('Hapus soal ' + (i + 1) + '?')) return; D.qs.splice(i, 1); if (!D.qs.length) D.qs.push(arSoalKosong()); }
+      simpanDraf();
+      if (b.dataset.dup || b.dataset.del) { daftar(); if (b.dataset.dup) fokus(i + 1); } else { c.outerHTML = kartu(q, i); jumlah(); }
+    };
+    el('asAdd').onclick = function () { var a = D.qs[D.qs.length - 1]; D.qs.push(arSoalKosong(a && a.t)); simpanDraf(); daftar(); fokus(D.qs.length - 1); };
+    el('asTp').onclick = function () { var t = el('asTb'); t.hidden = !t.hidden; if (!t.hidden) el('asTx').focus(); };
+    el('asTg').onclick = function () {
+      var x = arSoalTempel(el('asTx').value); if (!x.length) { err.textContent = 'Belum ada soal yang ditempel.'; return; }
+      var n = D.qs.filter(arSoalIsi).length; D.qs = D.qs.filter(arSoalIsi).concat(x); err.textContent = ''; el('asTx').value = ''; el('asTb').hidden = true; simpanDraf(); daftar(); fokus(n);
+    };
+    el('asBack').onclick = function () { if (sibuk || (paket && ubah && !confirm('Perubahan belum disimpan. Tetap keluar?'))) return; arPaketPage(); };
+    el('asGo').onclick = function () {
+      if (sibuk) return; err.textContent = ''; var out = [], judul = D.judul.trim();
+      if (!judul) { err.textContent = 'Isi judul paketnya.'; el('asJd').focus(); return; }
+      for (var i = 0; i < D.qs.length; i++) {
+        if (!arSoalIsi(D.qs[i])) continue;
+        var r = arSoalCek(D.qs[i]); if (r.e) { err.textContent = 'Soal ' + (i + 1) + ': ' + r.e + '.'; fokus(i); return; }
+        out.push(r.s);
+      }
+      if (out.length < 3) { err.textContent = 'Minimal 3 soal supaya bisa dipakai di arena.'; return; }
+      sibuk = true; var b = this; b.disabled = true; b.textContent = 'Menyimpan…';
+      call('arenaPaketSimpan', state.token, judul, out).then(function () {
+        if (!paket) { store(KEY, null); return ''; }
+        return call('arenaPaketHapus', state.token, paket.id).then(function () { return ''; }, function () { return 'Perubahan tersimpan sebagai paket baru, tapi paket lama gagal dihapus. Hapus yang lama dari daftar ini.'; });
+      }).then(function (pesan) { if (nav !== AR.nav) return; arPaketPage(); if (pesan) alert(pesan); })
+        .catch(function (e) { sibuk = false; if (nav !== AR.nav) return; b.disabled = false; jumlah(); err.textContent = arErr(e); });
+    };
+  }
+}
 function arPaketPage() {
   arenaStop(); var ulang = arUlang(arPaketPage);
   var p = arPanel(); p.innerHTML = '<div class="loading">Memuat paket soal…</div>';
   call('arenaPaketList', state.token).then(function (list) {
     p.innerHTML = '<div class="ar-wrap"><div class="ar-card"><div class="ar-row" style="justify-content:space-between"><h3 style="margin:0">📦 Paket soal arena</h3>' +
-      '<button class="btn alt" type="button" id="arBack">Kembali</button></div><p class="ar-muted">Upload sekali, bisa dipilih lagi untuk turnamen berikutnya. Penjelasan hanya terlihat oleh Sensei.</p>' +
-      '<div id="arUp"></div><div class="ar-tbx" style="margin-top:12px"><table class="ar-tbl"><tr><th>Paket</th><th>Soal</th><th>Diunggah</th><th>Dipakai</th><th></th></tr>' +
+      '<span class="ar-row"><button class="btn" type="button" id="arBuat">✏️ Buat soal</button><button class="btn alt" type="button" id="arBack">Kembali</button></span></div>' +
+      '<div id="arUp"></div><div class="as-pk">' +
       (list.length ? list.map(function (k) {
-        return '<tr><td>' + esc(k.judul) + '</td><td>' + (k.pg + k.isian) + ' <span class="ar-tag">PG ' + k.pg + '</span><span class="ar-tag">isian ' + k.isian + '</span></td><td>' + esc(k.tanggal) + '</td><td>' + arPakaiTxt(k) + '</td>' +
-          '<td><button class="btn alt" type="button" data-lht="' + esc(k.id) + '">Lihat</button> <button class="btn alt" type="button" data-hps="' + esc(k.id) + '">Hapus</button></td></tr>';
-      }).join('') : '<tr><td colspan="5" class="ar-muted">Belum ada paket.</td></tr>') + '</table></div><div id="arLht"></div></div></div>';
+        return '<div><span><b>' + esc(k.judul) + '</b><small>' + (k.pg + k.isian) + ' soal' + (k.isian ? ' (' + k.isian + ' isian)' : '') + ' · ' + esc(k.tanggal) + ' · ' + arPakaiTxt(k) + '</small></span>' +
+          '<button class="btn alt" type="button" data-lht="' + esc(k.id) + '">Lihat</button><button class="btn alt" type="button" data-edt="' + esc(k.id) + '">Edit</button><button class="btn alt" type="button" data-hps="' + esc(k.id) + '">Hapus</button></div>';
+      }).join('') : '<p class="ar-muted">Belum ada paket.</p>') + '</div><div id="arLht"></div></div></div>';
     document.getElementById('arBack').onclick = arHome;
+    document.getElementById('arBuat').onclick = function () { arSoalPage(); };
     arUploadBox(document.getElementById('arUp'), ulang);
+    Array.prototype.forEach.call(p.querySelectorAll('[data-edt]'), function (b) { b.onclick = function () { arSoalPage(list.filter(function (k) { return String(k.id) === b.getAttribute('data-edt'); })[0]); }; });
     Array.prototype.forEach.call(p.querySelectorAll('[data-hps]'), function (b) {
       b.onclick = function () { if (!confirm('Hapus paket ini?')) return; b.disabled = true; call('arenaPaketHapus', state.token, b.getAttribute('data-hps')).then(ulang).catch(function (e) { b.disabled = false; alert(e.message); }); };
     });
@@ -8765,7 +8892,7 @@ function arCreateForm() {
       arsBag('Peserta', 'arsPs', arGrupBar('arG', kelas, true) + '<div class="ar-list" id="arMurid">' + murid.map(function (m) {
         return '<label data-u="' + esc(m.username) + '" data-kls="' + esc(m.kelas) + '"><input type="checkbox" value="' + esc(m.username) + '" data-nama="' + esc(m.nama) + '"> ' + esc(m.nama) + ' <small>' + esc(m.kelas) + '</small></label>';
       }).join('') + '</div>' + arBotKarHTML(AR.botKar, 'arBotK') + arBotFormHTML()) +
-      arsBag('Soal', 'arsSl', '<div class="ar-fsh"><div class="ar-lab">Paket Excel</div><button class="btn alt" type="button" id="arUpBtn">⬆ Upload Excel</button></div>' +
+      arsBag('Soal', 'arsSl', '<div class="ar-fsh"><div class="ar-lab">Paket soal</div><button class="btn alt" type="button" id="arUpBtn">⬆ Upload Excel</button></div>' +
         '<div class="ar-list" id="arPaket">' + (paket.length ? paket.map(function (k) {
           return '<label><input type="checkbox" value="' + esc(k.id) + '"> ' + esc(k.judul) + ' <small>' + (k.pg + k.isian) + ' soal' + (k.isian ? ' · isian ' + k.isian : '') + ' · ' + arPakaiTxt(k) + '</small></label>';
         }).join('') : '<p class="ar-muted">Belum ada paket.</p>') + '</div><div id="arUp"></div>' +
@@ -12001,7 +12128,7 @@ function kzForm(cfgPakai, isian) {
       + '<div class="kz-modes">' + [['solo', 'Solo', 'tempo sendiri'], ['team', 'Team', 'skor per tim'], ['test', 'Test', 'nilai 0–100']].map(function (m) {
         return '<button type="button" class="kz-mode' + (c.mode === m[0] ? ' on' : '') + '" data-mode="' + m[0] + '" aria-pressed="' + (c.mode === m[0]) + '">' + m[1] + '<small>' + m[2] + '</small></button>';
       }).join('') + '</div><div class="ars-l">'
-      + arsBag('Soal', 'kzSrcN', '<div class="ar-lab">Paket Excel</div><div class="ar-list" id="kzPaket">' + (paket.length ? paket.map(function (k) {
+      + arsBag('Soal', 'kzSrcN', '<div class="ar-lab">Paket soal</div><div class="ar-list" id="kzPaket">' + (paket.length ? paket.map(function (k) {
         return '<label><input type="checkbox" value="' + esc(k.id) + '"> ' + esc(k.judul) + ' <small>' + (k.pg + k.isian) + ' soal' + (k.isian ? ' · isian ' + k.isian : '') + ' · ' + arPakaiTxt(k) + '</small></label>';
       }).join('') : '<p class="ar-muted">Belum ada paket.</p>') + '</div>'
         + '<div class="ar-lab">Kuis LMS</div><input class="ar-in" id="kzCari" type="search" placeholder="Cari kuis" aria-label="Cari kuis" style="width:100%">'
@@ -14708,6 +14835,18 @@ html.ar-lmg-on,html.ar-lmg-on body{overflow:hidden!important}
 .ars-hj{display:grid;gap:8px}.ars-hj>div{display:flex;align-items:center;gap:8px}.ars-hj b{flex:none;width:56px;font-size:14px}.ars-hj select{flex:1;min-width:0;width:auto}.ars-hj input{width:64px;flex:none}.ars-hj label{display:flex;align-items:center;gap:4px;flex:none}.ars-hj label input{width:76px}
 .ars-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 20px;margin-top:4px}.ars-g label{display:flex;align-items:center;gap:8px;font-weight:500;font-size:14px}.ars-g label>span{flex:1;min-width:0;display:flex;align-items:center;gap:6px}.ars-g input{width:84px;flex:none}
 .ars-bt{display:grid;grid-template-columns:minmax(96px,1fr) repeat(2,minmax(0,1.2fr));gap:6px 8px;align-items:center;font-size:14px}.ars-bt small{color:var(--muted)}.ars-bt select{width:100%;min-width:0}
+.as-pk{margin-top:14px}.as-pk>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 0;border-top:1px solid var(--border)}.as-pk span{flex:1 1 260px;min-width:0;overflow-wrap:anywhere}.as-pk small{display:block;color:var(--muted);font-size:13px}.as-pk .btn{padding:7px 12px;font-size:14px}
+.as #asL+.ars-tb{margin-top:16px}.as>.ar-f{margin-top:12px}.as .ar-in{width:100%}
+.as-q{border-top:1px solid var(--border);margin-top:16px;padding-top:14px;display:grid;gap:8px}
+.as textarea{resize:vertical;font-family:inherit;line-height:1.5}
+.as-h{display:flex;align-items:center;gap:8px}.as-h>b{min-width:20px;font-size:16px}
+.as-t{display:flex;margin-right:auto;border:1px solid var(--border-strong);border-radius:9px;overflow:hidden}
+.as-t button{border:0;background:none;color:var(--muted);font:inherit;font-size:13px;font-weight:700;padding:7px 11px;cursor:pointer}.as-t button[aria-pressed=true]{background:var(--surface-3);color:var(--text)}
+.as-x{border:0;background:none;color:var(--muted);font-size:17px;width:36px;height:36px;cursor:pointer;border-radius:8px}.as-x:hover{background:var(--surface-3)}
+.as-o{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.as-o>div{display:flex;gap:6px;align-items:center}
+.as-o button{flex:none;width:38px;height:38px;border-radius:50%;border:1.5px solid var(--border-strong);background:none;color:var(--muted);font:inherit;font-weight:800;cursor:pointer}
+.as-o .ok button{background:var(--ok);border-color:var(--ok);color:#fff}.as-o .ok .ar-in{border-color:var(--ok)}
+@media (max-width:560px){.as-o{grid-template-columns:minmax(0,1fr)}}
 .ars-tb{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
 .ars-hp{margin-top:12px;font-size:13px}.ars-hp .ar-row{gap:8px;margin-bottom:6px}
 .ars-info{margin-top:10px;font-size:13px;line-height:1.6;color:var(--muted)}.ars-info summary{cursor:pointer;font-weight:700}
