@@ -7335,13 +7335,24 @@ function deckReopen(m) {
     }
     muat();
   }
-  /* Aktivitas terakhir: kuis, tes flashcard, dan flashcard semua murid dalam satu daftar, terbaru di atas */
+  /* Aktivitas terakhir: kuis, flashcard, dan waktu Materi/Arena/dll semua murid dalam satu daftar, terbaru di atas */
   function renderRekapBaru() {
     var R = rkMulai('baru'), p = R.p, f = rkF('baru'), gagal = [];
+    var BELAJAR = 'Materi, Arena, Game';
+    // sheet "Waktu" → satu baris per murid per hari. Kuis, flashcard, dan JLPT dilewati: hasilnya sudah punya baris sendiri
+    function harian(w) {
+      var m = {}; (w.murid || []).forEach(function (x) { m[x.username.toLowerCase()] = x; });
+      return (w.baris || []).map(function (b) {
+        var u = m[b.username.toLowerCase()], L = ['materi', 'ngobrol', 'arena', 'game'].filter(function (k) { return b.a[k] >= .5; }).sort(function (x, y) { return b.a[y] - b.a[x]; });
+        return u && L.length ? { username: u.username, nama: u.nama, kelas: u.kelas, w: b.terakhir || b.tanggal, tipe: BELAJAR, sub: 'hari itu',
+          angka: wkLama(L.reduce(function (n, k) { return n + b.a[k]; }, 0)), isi: L.map(function (k) { return jenisBadge(WK_NAMA[k]); }).join(''),
+          meta: L.length > 1 ? L.map(function (k) { return WK_NAMA[k] + ' ' + wkLama(b.a[k]); }) : [] } : null;
+      }).filter(Boolean);
+    }
     function ambil(fn, nama) { return call(fn, state.token).catch(function (e) { gagal.push([nama, e]); return []; }); }
-    Promise.all([ambil('getRekap', 'nilai kuis'), ambil('getRekapLatihan', 'tes flashcard'), ambil('getAktivitasFlashcard', 'flashcard')]).then(function (d) {
+    Promise.all([ambil('getRekap', 'nilai kuis'), ambil('getRekapLatihan', 'tes flashcard'), ambil('getAktivitasFlashcard', 'flashcard'), ambil('getRekapWaktu', 'waktu belajar')]).then(function (d) {
       if (R.basi()) return;
-      if (gagal.length === 3) { rkGagal(p, 'baru', gagal[0][1], renderRekapBaru); return; }
+      if (gagal.length === 4) { rkGagal(p, 'baru', gagal[0][1], renderRekapBaru); return; }
       var rows = d[0].map(function (r) {
         return { username: r.username, nama: r.nama, kelas: r.kelas, w: r.waktu, tipe: 'Kuis', angka: r.nilai, sub: r.benar + '/' + r.jumlah_soal,
           isi: jenisBadge(jenisKuis(r)) + '<span lang="ja">' + esc(r.judul_kuis) + '</span>',
@@ -7353,10 +7364,10 @@ function deckReopen(m) {
         var fc = /^Flashcard/i.test(r.mode);
         return { username: r.username, nama: r.nama, kelas: r.kelas, w: r.mulai, tipe: fc ? 'Flashcard' : 'Tes Flashcard', aktif: r.status === 'aktif', angka: r.kartu, sub: 'dari ' + r.total,
           isi: jenisBadge(r.mode) + rkCakupan(r.cakupan), meta: [r.status === 'aktif' ? '<b>sedang dibuka</b>' : wkLama(Number(r.durasi) || 0), r.hafal + (fc ? ' hafal' : ' benar'), r.status === 'aktif' || r.status === 'selesai' ? '' : 'berhenti'] };
-      })).sort(function (a, b) { return (b.aktif ? 1 : 0) - (a.aktif ? 1 : 0) || (String(a.w) < String(b.w) ? 1 : String(a.w) > String(b.w) ? -1 : 0); });
+      })).concat(harian(d[3])).sort(function (a, b) { return (b.aktif ? 1 : 0) - (a.aktif ? 1 : 0) || (String(a.w) < String(b.w) ? 1 : String(a.w) > String(b.w) ? -1 : 0); });
       p.innerHTML = rekapTabs('baru') + '<div class="rk-fil"><input type="search" id="bCari" placeholder="Cari nama" aria-label="Cari nama" value="' + esc(f.cari) + '">' +
         '<select id="bKelas" aria-label="Kelas">' + rkOpsi(unique(rows.map(function (r) { return r.kelas; })), 'Semua kelas', f.kelas) + '</select>' +
-        '<select id="bJenis" aria-label="Jenis">' + rkOpsi(['Kuis', 'Tes Flashcard', 'Flashcard'], 'Semua aktivitas', f.jenis) + '</select>' +
+        '<select id="bJenis" aria-label="Jenis">' + rkOpsi(['Kuis', 'Tes Flashcard', 'Flashcard', BELAJAR], 'Semua aktivitas', f.jenis) + '</select>' +
         '<select id="bMode" aria-label="Tampilan"><option value="all">Semua</option><option value="last">Terakhir per murid</option></select></div>' +
         (gagal.length ? '<p class="error">Data ' + esc(gagal.map(function (g) { return g[0]; }).join(' dan ')) + ' gagal dimuat.</p>' : '') + '<div id="btbl"></div>';
       bindRekapTabs();
