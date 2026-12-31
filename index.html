@@ -17181,18 +17181,36 @@ function paLensTampil(h, u, tok) {
 }
 
 /* ---------- 2. Bunkai ---------- */
+var PA_ARTIK = {};   // arti kalimat yang sudah pernah dibuka
+function paArtiKalimat(teks) {   // contoh di materi dulu, lalu Google Translate lewat Apps Script (artiKalimat di Code.gs), tanpa AI
+  var rata = function (x) { return String(x || '').replace(/[\s\u3000。．.、，,「」]/g, ''); }, k = rata(teks), a = PA_ARTIK[k];
+  if (!a && k) paKartu().some(function (g) { return g.contoh.some(function (c) { if (c.arti && rata(c.jp) === k) a = c.arti; return a; }); });
+  if (a) { PA_ARTIK[k] = a; return Promise.resolve(a); }
+  return call('artiKalimat', state.token, teks).then(function (r) { if (!r) throw new Error('kosong'); return (PA_ARTIK[k] = r); });
+}
+function paPasangArti(h, teks) {   // selalu mulai tersembunyi
+  var b = h.querySelector('#paAr'), d = h.querySelector('#paArI');
+  b.onclick = function () {
+    var buka = d.hidden; d.hidden = !buka; b.setAttribute('aria-expanded', String(buka));
+    if (!buka || d.dataset.isi) return;
+    d.dataset.isi = 1; d.textContent = '…';
+    paArtiKalimat(teks).then(function (a) { d.textContent = a; }, function () { d.textContent = 'Gagal dimuat'; delete d.dataset.isi; });
+  };
+}
 function paBunkai(el) {
   var u = PA.ui.bunkai = PA.ui.bunkai || { t: '' };
   el.innerHTML = '<textarea class="pa-in" id="paT" lang="ja" maxlength="400" aria-label="Kalimat Jepang">' + esc(u.t) + '</textarea><div class="pa-row"><button type="button" class="btn" id="paGo">Bongkar</button></div><div id="paH"></div>';
   var h = el.querySelector('#paH'), go = function () {
     if (!u.t) { h.innerHTML = ''; return; }
     var ke = u.ke = (u.ke || 0) + 1;
-    paPotongLengkap(u.t.replace(/\s*\n\s*/g, ' ')).then(function (tok) { if (ke === u.ke) tampil(tok); });
-  }, tampil = function (tok) {
+    var teks = u.t.replace(/\s*\n\s*/g, ' ');
+    paPotongLengkap(teks).then(function (tok) { if (ke === u.ke) tampil(tok, teks); });
+  }, tampil = function (tok, teks) {
     var P = paCariPola(tok.map(function (t) { return t.x; }).join(''), tok), grup = [], by = {};
     P.forEach(function (p) { var k = p.i + '|' + p.x; if (!by[k]) { by[k] = { x: p.x, l: [] }; grup.push(by[k]); } by[k].l.push(p); });
     var JN = { v: 'kata kerja', a: 'kata sifat い', na: 'kata sifat な', n: 'kata benda / keterangan' };
     h.innerHTML = '<div class="pa-teks" lang="ja">' + tok.map(function (t) { return paRuby(t.x, t.t === 'part' ? '' : t.h); }).join('') + '</div>' +
+      '<div class="pa-row"><button type="button" class="chipbtn" id="paAr" aria-expanded="false" aria-controls="paArI">Arti</button></div><div class="pa-det" id="paArI" aria-live="polite" hidden></div>' +
       '<h3 class="pa-h">Kata demi kata</h3><div class="pa-pecah">' + tok.filter(function (t) { return t.t !== 'tanda'; }).map(function (t) {
         var m = paArti(t), j = t.e ? paJenisUtama(t.e) : '', jn = !t.e && t.t === 'n' ? '' : t.t === 'part' ? 'partikel' : t.t === 'kop' || t.t === 'bantu' ? 'kata bantu' : t.t === 'nama' ? 'nama' : t.t === 'angka' ? 'angka / huruf Latin' : t.t === 'awal' ? '' : t.e ? (/^adj-i/.test(j) ? JN.a : /^v/.test(j) && t.t === 'v' ? JN.v : j === 'adj-na' ? JN.na : JN.n) : 'tidak ada di kamus';
         return '<div class="' + (t.t === 'part' ? 'pt' : '') + '"><div class="jp" lang="ja">' + esc(t.x) + (t.h && t.h !== t.x ? '<small>' + esc(t.h) + '</small>' : '') + '</div><div>' + esc(m.a) + (m.a && jn ? '<br>' : '') + '<span class="pa-ket">' + jn + (m.en ? ' (Inggris)' : '') + '</span>' +
@@ -17203,7 +17221,7 @@ function paBunkai(el) {
             (PA.judul[p.id] ? '<button type="button" class="chipbtn" data-buka="' + esc(p.id) + '">' + esc(((p.id.match(/N\d/) || [''])[0] + ' ' + PA.judul[p.id].split(':')[0]).trim()) + '</button>' : '');
         }).join('') + '</div>';
       }).join('') + '' : '<p class="pa-ket">Tidak ada</p>');
-    paPasangBuka(h);
+    paPasangBuka(h); paPasangArti(h, teks);
   };
   el.querySelector('#paGo').onclick = function () { u.t = el.querySelector('#paT').value.trim(); go(); };
   if (u.t) go();
