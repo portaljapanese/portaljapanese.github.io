@@ -1354,6 +1354,11 @@
   .tx-rapi .tx-bdt { font-size: 2.5cqw; } .tx-rapi .tx-bdk .tx-jp { font-size: 3.4cqw; } .tx-rapi .tx-bdk .tx-a { font-size: 2.3cqw; }
   .tx-rapi .tx-bdk.wh { border-top-color: #14768A; } .tx-rapi .tx-bdk.wk { border-top-color: #C7403F; } .tx-rapi .tx-bdk.wj { border-top-color: #6B4FA0; } .tx-rapi .tx-bdk.wr { border-top-color: #8A8F98; }
   .tx-rapi .tx-q { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6cqw 2cqw; }
+  .tx-buku .tx-au { position: sticky; top: -4cqw; z-index: 5; background: var(--surface); padding: 1cqw 0; }
+  .tx-buku .ap:has(.ap-play:not([disabled])) + .q-a-note { display: none; }
+  .tx-buku ~ .ed-btn { top: auto; bottom: 1.6cqw; }
+  .tx-buku .tx-q { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .8cqw 2cqw; }
+  .tx-tutup:not([hidden]) { display: flex; flex-direction: column; gap: 1.2cqw; flex: 1 1 100%; min-width: 0; }
   .tx-lihat { font: inherit; font-weight: 700; font-size: 2cqw; color: var(--accent-text); background: var(--surface); border: 1px solid var(--line); border-radius: 99px; padding: .5cqw 1.6cqw; cursor: pointer; }
   @media (max-width: 640px) {
     .tx-dua { grid-template-columns: 1fr; gap: 1.4cqh; }
@@ -1366,6 +1371,7 @@
     .tx-wn .say2 { right: 2cqw; bottom: 1cqh; }
     .tx-rapi .tx-bdk { padding-right: 13cqw; } .tx-rapi .tx-bdk .say2 { right: 2cqw; top: 1cqh; }
     .tx-rapi .tx-bdt { font-size: min(4.3cqw, 2.4cqh); } .tx-rapi .tx-bdk .tx-jp { font-size: min(5.6cqw, 3.1cqh); } .tx-rapi .tx-bdk .tx-a { font-size: min(4cqw, 2.2cqh); }
+    .tx-buku .tx-au { top: -4cqh; padding: .8cqh 0; }
     .tx-lihat { font-size: min(4cqw, 2.3cqh); padding: .7cqh 4cqw; }
   }
   /* huruf: akhir */
@@ -2694,25 +2700,29 @@
         return '<p class="tx-p">' + e + '</p>';
       }
       var items = s.grup || txGrup(s.items && s.items.length ? s.items : []);
-      html = '<div class="sl tx tx2' + (s.grup ? ' tx-rapi' : '') + (s.padat ? ' tx-padat' : '') + '">' + (s.title ? '<div class="tx-h">' + esc(s.title) + '</div>' : '') + (s.grup ? '<div class="tx-isi"><div class="tx-z">' : '') +
+      // materi buku: jawaban ditutup tombol, pemutar audio menempel di atas
+      var buku = !s.grup && /^MNN-N5-[BKC]\d\d$/.test(deck.m.id), nomor = buku && /^問題 1/.test(s.title || ''), tutup = false;
+      html = '<div class="sl tx tx2' + (s.grup ? ' tx-rapi' : '') + (s.padat ? ' tx-padat' : '') + (buku ? ' tx-buku' : '') + '">' + (s.title ? '<div class="tx-h">' + esc(s.title) + '</div>' : '') + (s.grup ? '<div class="tx-isi"><div class="tx-z">' : '') +
         items.map(function satu(it) {
           if (it.kind === 'dua') return '<div class="tx-dua"><div class="tx-img" data-img="' + esc(it.n) + '"><span class="muted">Memuat gambar…</span></div><div class="tx-duak">' + it.items.map(satu).join('') + '</div></div>';
-          if (s.grup && it.kind === 'q' && it.ans) return '<div class="tx-q"><span class="tx-qq">' + esc(it.q) + '</span><button type="button" class="tx-lihat">Lihat jawaban</button><span class="tx-ans" lang="ja" hidden>' + esc(it.ans) + '</span></div>';
+          if ((s.grup || buku && !/^（jawaban bebas/.test(it.ans)) && it.kind === 'q' && it.ans) return '<div class="tx-q"><span class="tx-qq">' + esc(it.q) + '</span><button type="button" class="tx-lihat">Lihat jawaban</button><span class="tx-ans" lang="ja" hidden>' + esc(it.ans) + '</span></div>';
           if (it.kind === 'sub') return '<div class="tx-sub">' + esc(it.t) + '</div>';
+          if (buku && !tutup && it.kind === 'p' && it.t === '解答例') { tutup = true; return '<div class="tx-q"><button type="button" class="tx-lihat">Lihat jawaban</button><div class="tx-tutup" hidden>'; }
           if (it.kind === 'p') return para(it.t);
           if (it.kind === 'grup') return txGrupHtml(it, SAY);
           if (it.kind === 'xv') return '<div class="tx-xv" lang="ja"><div class="x"><b class="no">✗</b> ' + esc(it.x) + '</div><div class="v"><b class="ok">✓</b> ' + esc(it.v) + '</div>' + (it.n ? '<div class="n">' + esc(it.n) + '</div>' : '') + '</div>';
           if (it.kind === 'audio') return '<div class="tx-au"><div class="q-audio" data-audio="' + esc(it.n) + '"><button type="button" class="btn alt q-play" disabled>Memuat audio…</button><span class="q-a-note"></span></div>' + (it.cap ? '<span class="tx-cap">' + esc(it.cap) + '</span>' : '') + '</div>';
         if (it.kind === 'img') return '<div class="tx-imgs"><div class="tx-img" data-img="' + esc(it.n) + '"><span class="muted">Memuat gambar…</span></div></div>';
           if (it.kind === 'q') return '<div class="tx-q"><span class="tx-qq" lang="ja">' + esc(it.q) + '</span><span class="tx-ans" lang="ja">' + esc(it.ans) + '</span></div>';
-          var jp = /[぀-ヿ一-鿿]/.test(it.jp);
-          return '<div class="tx-card">' +
+          var jp = /[぀-ヿ一-鿿]/.test(it.jp), no = nomor && it.jp.match(/^\S+?）/);
+          if (no) it = { jp: it.jp.slice(no[0].length).trim(), r: String(it.r || '').replace(no[0], '').trim(), a: it.a };
+          return (no ? '<div class="tx-q"><span class="tx-qq" lang="ja">' + esc(no[0]) + '</span><button type="button" class="tx-lihat">Lihat jawaban</button><div class="tx-tutup" hidden>' : '') + '<div class="tx-card">' +
             '<div class="tx-cmain"><span class="tx-jp" lang="ja">' + esc(it.jp) + '</span>' +
               (it.r ? '<span class="tx-r">' + esc(it.r) + '</span>' : '') +
               (it.a ? '<span class="tx-a">' + esc(it.a) + '</span>' : '') + '</div>' +
             (jp ? '<button type="button" class="say2" data-say="' + esc(it.jp) + '" aria-label="Dengarkan">' + SAY + '</button>' : '') +
-          '</div>';
-        }).join('') + (s.grup ? '</div></div>' : '') + '</div>';
+          '</div>' + (no ? '</div></div>' : '');
+        }).join('') + (tutup ? '</div></div>' : '') + (s.grup ? '</div></div>' : '') + '</div>';
     } else if (s.type === 'kana') {
       var kc = s.c;
       html = '<div class="sl kj kana">' +
