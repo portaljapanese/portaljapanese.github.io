@@ -952,6 +952,9 @@
   .jd-done-lbl { font-weight: 700; font-size: .75rem; background: var(--ok-soft); color: var(--ok); border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
   .jd.done .jd-no { background: var(--ok-soft); color: var(--ok); }
   .jd-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .jd-ses { font-weight: 800; font-size: .95rem; color: var(--accent-text); padding: 10px 2px 2px; }
+  .jd-ses:first-child { padding-top: 0; }
+  .jd-ei.pisah { background: var(--accent-soft); } .jd-ei.pisah .jd-jt { font-weight: 800; color: var(--accent-text); }
   .jd-link { width: 100%; display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); border-radius: var(--radius-sm); padding: 9px 12px; cursor: pointer; font-weight: 600; text-align: left; }
   .jd-link:hover { border-color: var(--border-strong); }
   .jd-tag { display: inline-block; font-size: .68rem; font-weight: 700; color: var(--accent-text); background: var(--accent-soft); border-radius: 999px; padding: 1px 8px; flex-shrink: 0; }
@@ -6404,6 +6407,7 @@ function jdLab(it) {
   c = { Kana: 'かな', Vocab: '語彙', Grammar: '文法', Kanji: '漢字', Listening: '聴解', Reading: '読解', Kaiwa: '会話', Ujian: '試験', 'Mock test': '模擬試験' }[c] || c;
   return c ? '[' + c + '] ' : '';
 }
+var JD_SESI = /^(Jam \d+|PR)$/;   // pemisah sesi di kolom susunan
 function jadwalRows(d, keepEmpty) {
   var mat = {}, kz = {};
   (state.dash.materi || []).forEach(function (m) { mat[m.id] = m; });
@@ -6411,12 +6415,13 @@ function jadwalRows(d, keepEmpty) {
   var rows = d.rows.filter(function (r) { return r.program === state.prog; }).sort(function (a, b) { return a.pertemuan - b.pertemuan; });
   var seenM = {}, out = [];
   rows.forEach(function (r) {
-    var items = [], seen = {};
+    var items = [], seen = {}, sesi = '';
     function add(it) {
       var key = it.t + ':' + it.id, x = it.t === 'm' ? mat[it.id] : kz[it.id];
       if (seen[key]) return;
       seen[key] = 1;
       it.lab = catOf(it.id, x.judul, x.tipe, x.kategori)[1];
+      it.sesi = sesi;
       items.push(it);
     }
     function addM(id, pair) {
@@ -6427,7 +6432,9 @@ function jadwalRows(d, keepEmpty) {
     }
     if (r.susunan && r.susunan.length) {
       // urutan hasil "Atur jadwal" guru
-      r.susunan.forEach(function (x) { if (x.t === 'm') addM(x.id, false); else if (kz[x.id]) add({ t: 'k', id: x.id, judul: kz[x.id].judul }); });
+      r.susunan.forEach(function (x) {
+        if (JD_SESI.test(x.id)) { sesi = x.id; if (keepEmpty) items.push({ t: 'm', id: x.id, judul: x.id, lab: '', pisah: true }); return; }
+        if (x.t === 'm') addM(x.id, false); else if (kz[x.id]) add({ t: 'k', id: x.id, judul: kz[x.id].judul }); });
       r.materi.forEach(function (id) { addM(id, false); });
     } else {
       r.materi.forEach(function (id) { addM(id, true); });
@@ -6531,7 +6538,7 @@ function renderJadwal() {
         '<span class="jd-prg" aria-label="' + pt.n + ' dari ' + pt.items.length + ' bahasan selesai">' + pt.n + '/' + pt.items.length + '</span>' +
         (pt.done ? '<span class="jd-done-lbl">✅ Completed</span>' : '') + '</summary>' +
         '<ol class="jd-list">' + pt.items.map(function (it, i) {
-          return '<li><button type="button" class="jd-link' + (it.t === 'k' ? ' kuis' : '') + '" data-pt="' + pt.pertemuan + '" data-ix="' + i + '">' +
+          return (it.sesi && it.sesi !== (pt.items[i - 1] || {}).sesi ? '<li class="jd-ses">' + esc(it.sesi) + '</li>' : '') + '<li><button type="button" class="jd-link' + (it.t === 'k' ? ' kuis' : '') + '" data-pt="' + pt.pertemuan + '" data-ix="' + i + '">' +
             '<span class="jd-n">' + (i + 1) + '.</span><span class="jd-tag">' + (it.t === 'k' ? 'Kuis' : 'Materi') + '</span>' +
             '<span class="jd-jt"><b class="jd-lab" lang="ja">' + esc(jdLab(it)) + '</b>' + esc(it.judul) + '</span>' +
             (isDone(it) ? '<span class="jd-ck" role="img" aria-label="Selesai">✅</span>' : '') + '</button></li>';
@@ -6575,11 +6582,11 @@ function renderJadwalEdit(p, d) {
     '<div class="jd-ebar"><div class="jd-ebar-t"><b>Mode atur jadwal</b><span>Geser ⠿ atau pakai ▲▼ untuk memindah bahasan.</span></div>' +
     '<div class="jd-ebar-b"><button type="button" class="btn alt" id="jdCancel">Batal</button><button type="button" class="btn" id="jdSave">Simpan susunan</button></div></div>' +
     dr.rows.map(function (r) {
-      return '<section class="jd jd-e"><header class="jd-h"><span class="jd-no">' + r.pertemuan + '</span><span class="jd-t">Pertemuan ' + r.pertemuan + '</span><span class="jd-prg">' + r.items.length + ' bahasan</span></header>' +
+      return '<section class="jd jd-e"><header class="jd-h"><span class="jd-no">' + r.pertemuan + '</span><span class="jd-t">Pertemuan ' + r.pertemuan + '</span><span class="jd-prg">' + r.items.filter(function (x) { return !x.pisah; }).length + ' bahasan</span></header>' +
         '<ol class="jd-list jd-drop" data-pt="' + r.pertemuan + '">' + (r.items.length ? r.items.map(function (it, i) {
-          return '<li class="jd-ei' + (it.t === 'k' ? ' kuis' : '') + '" data-pt="' + r.pertemuan + '" data-ix="' + i + '">' +
+          return '<li class="jd-ei' + (it.t === 'k' ? ' kuis' : '') + (it.pisah ? ' pisah' : '') + '" data-pt="' + r.pertemuan + '" data-ix="' + i + '">' +
             '<span class="jd-grip" title="Tekan-tahan lalu geser" aria-hidden="true">⠿</span>' +
-            '<span class="jd-tag">' + (it.t === 'k' ? 'Kuis' : 'Materi') + '</span><span class="jd-jt"><b class="jd-lab" lang="ja">' + esc(jdLab(it)) + '</b>' + esc(it.judul) + '</span>' +
+            (it.pisah ? '' : '<span class="jd-tag">' + (it.t === 'k' ? 'Kuis' : 'Materi') + '</span>') + '<span class="jd-jt"><b class="jd-lab" lang="ja">' + esc(jdLab(it)) + '</b>' + esc(it.judul) + '</span>' +
             '<span class="jd-eact"><button type="button" data-mv="up" aria-label="Naik">▲</button><button type="button" data-mv="down" aria-label="Turun">▼</button>' +
             '<select data-to aria-label="Pindah ke pertemuan"><option value="">Pindah ke…</option>' + nos.filter(function (n) { return n !== r.pertemuan; }).map(function (n) {
               return '<option value="' + n + '">Pertemuan ' + n + '</option>'; }).join('') + '</select></span></li>';
