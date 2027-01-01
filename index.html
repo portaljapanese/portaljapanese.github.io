@@ -2733,7 +2733,7 @@
       }
       var items = s.grup || txGrup(s.items && s.items.length ? s.items : []);
       // materi buku: jawaban ditutup tombol, pemutar audio menempel di atas
-      var buku = !s.grup && /^MNN-N5-[BKC]\d\d$/.test(deck.m.id), nomor = buku && /^問題 1/.test(s.title || ''), tutup = false;
+      var buku = !s.grup && /^MNN-N[45]-[BKC]\d\d$/.test(deck.m.id), nomor = buku && /^問題 1/.test(s.title || ''), tutup = false;
       html = '<div class="sl tx tx2' + (s.grup ? ' tx-rapi' : '') + (s.padat ? ' tx-padat' : '') + (buku ? ' tx-buku' : '') + '">' + (s.title ? '<div class="tx-h">' + esc(s.title) + '</div>' : '') + (s.grup ? '<div class="tx-isi"><div class="tx-z">' : '') +
         items.map(function satu(it) {
           if (it.kind === 'dua') return '<div class="tx-dua"><div class="tx-img" data-img="' + esc(it.n) + '"><span class="muted">Memuat gambar…</span></div><div class="tx-duak">' + it.items.map(satu).join('') + '</div></div>';
